@@ -4,8 +4,8 @@ This folder contains the standalone SQL DDL and seed data scripts for Phase 1 of
 
 ### Files
 
-- **`schema.sql`**: Table creation scripts (`categories`, `products`).
-- **`data.sql`**: Seed data with 5 categories and 16 commodities from APMC Hubballi & Tarihal Industrial Estate.
+- **`schema.sql`**: Table creation scripts (`users`, `categories`, `products`). Products carry grocery fields: `unit`, `batch_no`, `expiry_date`, `is_perishable`, `storage_type`.
+- **`data.sql`**: Grocery seed data: 3 users, 8 grocery categories and 26 products. Expiry dates are relative to the seeding day (`date('now', '+N days')`).
 
 ### How It Works
 

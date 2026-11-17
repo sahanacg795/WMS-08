@@ -1,5 +1,5 @@
 -- ====================================================================
--- Hubballi Warehouse Management System (WMS) - MVP Phase 1 Schema
+-- Hubballi Grocery Warehouse Management System (WMS) - MVP Schema
 -- Works natively on SQLite & MySQL
 -- Location: Hubballi, Karnataka, India
 -- ====================================================================
@@ -33,6 +33,12 @@ CREATE TABLE IF NOT EXISTS products (
   min_stock_level INTEGER NOT NULL DEFAULT 10,
   location        VARCHAR(100),
   category_id     INTEGER REFERENCES categories(id) ON DELETE SET NULL,
+  -- Grocery fields
+  unit            VARCHAR(20)  NOT NULL DEFAULT 'pcs',     -- kg | g | L | ml | pcs | pack | bag | box | tray
+  batch_no        VARCHAR(50),
+  expiry_date     DATE,                                    -- NULL = non-expiring
+  is_perishable   INTEGER NOT NULL DEFAULT 0,              -- 1 = short shelf life
+  storage_type    VARCHAR(20)  NOT NULL DEFAULT 'AMBIENT', -- AMBIENT | CHILLED | FROZEN
   created_at      DATETIME NOT NULL DEFAULT (datetime('now')),
   updated_at      DATETIME NOT NULL DEFAULT (datetime('now'))
 );

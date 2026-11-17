@@ -103,10 +103,10 @@ export default function Categories() {
       }}>
         <div>
           <h2 style={{ fontSize: '1.4rem', fontWeight: 800, color: '#0f172a' }}>
-            Commodity Categories
+            Grocery Categories
           </h2>
           <p style={{ fontSize: '0.8rem', color: '#64748b', marginTop: '2px' }}>
-            Hubballi-Dharwad regional agricultural and industrial classifications
+            Staples, dairy, produce, beverages and other grocery sections
           </p>
         </div>
         <button className="btn-action primary" onClick={() => openModal('add')}>
@@ -177,7 +177,7 @@ export default function Categories() {
             <div className="modal-header-pro">
               <div>
                 <h3>{modal === 'add' ? 'Add Category' : 'Edit Category'}</h3>
-                <p>Classify inventory commodities</p>
+                <p>Group grocery items into sections</p>
               </div>
               <button className="modal-close-btn" onClick={() => setModal(null)}>✕</button>
             </div>
@@ -211,7 +211,7 @@ export default function Categories() {
                   <textarea
                     value={form.description}
                     onChange={(e) => setForm({ ...form, description: e.target.value })}
-                    placeholder="Scope, types of commodities..."
+                    placeholder="What goes in this section..."
                     rows={3}
                   />
                 </div>

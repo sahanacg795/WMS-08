@@ -16,6 +16,18 @@ import {
   LocationPinIcon
 } from '../components/Icons';
 
+const EXPIRY_ALERT_DAYS = 7;
+
+// days_to_expiry comes from the API: negative = expired, null = non-expiring
+const expiryState = (p) => {
+  if (p.days_to_expiry === null || p.days_to_expiry === undefined) return 'NONE';
+  if (p.days_to_expiry < 0) return 'EXPIRED';
+  if (p.days_to_expiry <= EXPIRY_ALERT_DAYS) return 'SOON';
+  return 'OK';
+};
+
+const STORAGE_LABEL = { AMBIENT: 'Ambient', CHILLED: 'Chilled', FROZEN: 'Frozen' };
+
 const formatINR = (val) =>
   new Intl.NumberFormat('en-IN', {
     style: 'currency',
@@ -32,7 +44,7 @@ export default function Inventory() {
   // Filters & Search
   const [search, setSearch] = useState('');
   const [selectedCategory, setSelectedCategory] = useState('ALL');
-  const [statusFilter, setStatusFilter] = useState('ALL'); // ALL | LOW | OUT | OK
+  const [statusFilter, setStatusFilter] = useState('ALL'); // ALL | LOW | OUT | OK | SOON | EXPIRED
   const [sortBy, setSortBy] = useState('updated_at');
   const [sortOrder, setSortOrder] = useState('desc');
 
@@ -89,7 +101,8 @@ export default function Inventory() {
           const matchName = p.name?.toLowerCase().includes(q);
           const matchSku = p.sku?.toLowerCase().includes(q);
           const matchLoc = p.location?.toLowerCase().includes(q);
-          if (!matchName && !matchSku && !matchLoc) return false;
+          const matchBatch = p.batch_no?.toLowerCase().includes(q);
+          if (!matchName && !matchSku && !matchLoc && !matchBatch) return false;
         }
 
         if (selectedCategory !== 'ALL' && p.category_id !== Number(selectedCategory)) {
@@ -104,6 +117,9 @@ export default function Inventory() {
         }
         if (statusFilter === 'OK') {
           return p.quantity > p.min_stock_level;
+        }
+        if (statusFilter === 'SOON' || statusFilter === 'EXPIRED') {
+          return expiryState(p) === statusFilter;
         }
 
         return true;
@@ -159,23 +175,22 @@ export default function Inventory() {
     }
   };
 
+  // Goes through the inventory engine's stock endpoint, which blocks
+  // negative stock and dispatching expired batches.
   const adjustStock = async (product, delta) => {
-    const newQty = Math.max(0, (product.quantity || 0) + delta);
     try {
-      await API.put(`/products/${product.id}`, { quantity: newQty });
-      setProducts((prev) =>
-        prev.map((p) => (p.id === product.id ? { ...p, quantity: newQty } : p))
-      );
-      showToast(`Stock updated: ${product.name} → ${newQty} units`);
+      const { data } = await API.post(`/products/${product.id}/stock`, { delta });
+      setProducts((prev) => prev.map((p) => (p.id === product.id ? data : p)));
+      showToast(`Stock updated: ${product.name} = ${data.quantity} ${data.unit}`);
     } catch (err) {
-      showToast('Stock adjustment failed', 'error');
+      showToast(err.response?.data?.error || 'Stock adjustment failed', 'error');
     }
   };
 
   if (loading) {
     return (
       <div style={{ padding: '60px', textAlign: 'center', color: '#64748b' }}>
-        <p>Loading Hubballi Logistics Master Data...</p>
+        <p>Loading grocery inventory...</p>
       </div>
     );
   }
@@ -255,7 +270,7 @@ export default function Inventory() {
           <input
             ref={searchInputRef}
             type="text"
-            placeholder="Search SKU, Commodity or Location..."
+            placeholder="Search SKU, item, batch or location..."
             value={search}
             onChange={(e) => setSearch(e.target.value)}
           />
@@ -281,6 +296,18 @@ export default function Inventory() {
             onClick={() => setStatusFilter(statusFilter === 'OUT' ? 'ALL' : 'OUT')}
           >
             🔴 Out of Stock <span className="chip-count">{stats?.outOfStock || 0}</span>
+          </button>
+          <button
+            className={`filter-chip ${statusFilter === 'SOON' ? 'active' : ''}`}
+            onClick={() => setStatusFilter(statusFilter === 'SOON' ? 'ALL' : 'SOON')}
+          >
+            Expiring in {EXPIRY_ALERT_DAYS}d <span className="chip-count">{products.filter((p) => expiryState(p) === 'SOON').length}</span>
+          </button>
+          <button
+            className={`filter-chip ${statusFilter === 'EXPIRED' ? 'active' : ''}`}
+            onClick={() => setStatusFilter(statusFilter === 'EXPIRED' ? 'ALL' : 'EXPIRED')}
+          >
+            Expired <span className="chip-count">{products.filter((p) => expiryState(p) === 'EXPIRED').length}</span>
           </button>
 
           {/* Category Dropdown */}
@@ -316,7 +343,7 @@ export default function Inventory() {
                   SKU Code {sortBy === 'sku' ? (sortOrder === 'asc' ? '↑' : '↓') : ''}
                 </th>
                 <th className="sortable" onClick={() => handleSort('name')}>
-                  Commodity & Description {sortBy === 'name' ? (sortOrder === 'asc' ? '↑' : '↓') : ''}
+                  Item & Description {sortBy === 'name' ? (sortOrder === 'asc' ? '↑' : '↓') : ''}
                 </th>
                 <th>Category</th>
                 <th className="sortable" onClick={() => handleSort('location')}>
@@ -328,6 +355,9 @@ export default function Inventory() {
                 <th className="sortable" style={{ minWidth: '130px' }} onClick={() => handleSort('quantity')}>
                   Stock Level {sortBy === 'quantity' ? (sortOrder === 'asc' ? '↑' : '↓') : ''}
                 </th>
+                <th className="sortable" onClick={() => handleSort('expiry_date')}>
+                  Expiry / Batch {sortBy === 'expiry_date' ? (sortOrder === 'asc' ? '↑' : '↓') : ''}
+                </th>
                 <th>Status</th>
                 <th style={{ textAlign: 'right' }}>Actions</th>
               </tr>
@@ -335,11 +365,11 @@ export default function Inventory() {
             <tbody>
               {filteredProducts.length === 0 ? (
                 <tr>
-                  <td colSpan={8} style={{ textAlign: 'center', padding: '48px 20px', color: '#64748b' }}>
+                  <td colSpan={9} style={{ textAlign: 'center', padding: '48px 20px', color: '#64748b' }}>
                     <div style={{ marginBottom: '8px' }}>
                       <InventoryIcon size={32} color="#94a3b8" />
                     </div>
-                    <div style={{ fontWeight: 600 }}>No commodities matching filter criteria</div>
+                    <div style={{ fontWeight: 600 }}>No grocery items match these filters</div>
                     <div style={{ fontSize: '0.75rem', marginTop: '4px' }}>Try resetting your filter chips or search query.</div>
                   </td>
                 </tr>
@@ -349,11 +379,13 @@ export default function Inventory() {
                   const isLow = !isOut && p.quantity <= p.min_stock_level;
                   const fillPct = Math.min(100, Math.round((p.quantity / (p.min_stock_level * 2 || 20)) * 100));
                   const fillClass = isOut ? 'red' : isLow ? 'amber' : 'green';
+                  const exp = expiryState(p);
+                  const isExpired = exp === 'EXPIRED';
 
                   return (
                     <tr
                       key={p.id}
-                      className={isOut ? 'row-out-stock' : isLow ? 'row-low-stock' : ''}
+                      className={isOut || isExpired ? 'row-out-stock' : isLow || exp === 'SOON' ? 'row-low-stock' : ''}
                     >
                       {/* SKU Badge */}
                       <td>
@@ -398,6 +430,9 @@ export default function Inventory() {
                           <LocationPinIcon size={13} color="#64748b" />
                           <span>{p.location || 'Unassigned'}</span>
                         </span>
+                        <div style={{ fontSize: '0.66rem', color: '#64748b', marginTop: '3px' }}>
+                          {STORAGE_LABEL[p.storage_type] || p.storage_type}{p.is_perishable ? ' · Perishable' : ''}
+                        </div>
                       </td>
 
                       {/* Unit Price */}
@@ -409,7 +444,7 @@ export default function Inventory() {
                       <td>
                         <div className="stock-meter-wrap">
                           <div className="stock-meter-labels">
-                            <span>{p.quantity} units</span>
+                            <span>{p.quantity} {p.unit}</span>
                             <span style={{ color: '#64748b', fontSize: '0.68rem' }}>
                               Min: {p.min_stock_level}
                             </span>
@@ -423,11 +458,34 @@ export default function Inventory() {
                         </div>
                       </td>
 
+                      {/* Expiry & Batch */}
+                      <td>
+                        {p.expiry_date ? (
+                          <>
+                            <div style={{ fontSize: '0.78rem', fontWeight: 600, color: '#1e293b' }}>{p.expiry_date}</div>
+                            <div style={{
+                              fontSize: '0.68rem',
+                              fontWeight: 700,
+                              color: isExpired ? '#dc2626' : exp === 'SOON' ? '#d97706' : '#059669'
+                            }}>
+                              {isExpired
+                                ? `Expired ${-p.days_to_expiry}d ago`
+                                : p.days_to_expiry === 0 ? 'Expires today' : `${p.days_to_expiry}d left`}
+                            </div>
+                          </>
+                        ) : (
+                          <span style={{ color: '#94a3b8', fontSize: '0.75rem' }}>No expiry</span>
+                        )}
+                        {p.batch_no && (
+                          <div className="font-mono" style={{ fontSize: '0.64rem', color: '#64748b', marginTop: '2px' }}>{p.batch_no}</div>
+                        )}
+                      </td>
+
                       {/* Status Dot Pill */}
                       <td>
-                        <span className={`status-pill ${fillClass}`}>
+                        <span className={`status-pill ${isExpired ? 'red' : fillClass}`}>
                           <span className="dot" />
-                          <span>{isOut ? 'Out of Stock' : isLow ? 'Low Stock' : 'Healthy'}</span>
+                          <span>{isExpired ? 'Expired' : isOut ? 'Out of Stock' : isLow ? 'Low Stock' : 'Healthy'}</span>
                         </span>
                       </td>
 
@@ -438,7 +496,7 @@ export default function Inventory() {
                             className="btn-icon-sm"
                             title="Quick Deduct (-10 units)"
                             onClick={() => adjustStock(p, -10)}
-                            disabled={p.quantity === 0}
+                            disabled={p.quantity === 0 || isExpired}
                           >
                             -10
                           </button>

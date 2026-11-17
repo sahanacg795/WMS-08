@@ -5,8 +5,15 @@ import {
   ShieldCheckIcon,
   AlertTriangleIcon,
   RupeeIcon,
-  LocationPinIcon
+  LocationPinIcon,
+  ClockIcon
 } from '../components/Icons';
+
+const STORAGE_ZONES = {
+  AMBIENT: { label: 'Dry Store', area: 'Ambient: staples, oils, packaged', color: '#f59e0b' },
+  CHILLED: { label: 'Cold Room', area: 'Chilled: dairy, fruits & vegetables', color: '#0284c7' },
+  FROZEN:  { label: 'Freezer',   area: 'Frozen: peas, corn, snacks', color: '#8b5cf6' },
+};
 
 const formatINR = (val) =>
   new Intl.NumberFormat('en-IN', {
@@ -89,14 +96,14 @@ export default function Dashboard({ onNavigate }) {
               HUB-WH-01
             </span>
             <span style={{ fontSize: '0.78rem', fontWeight: 600, color: '#64748b' }}>
-              Karnataka State APMC & Industrial Logistics Network
+              Grocery Distribution Network, Karnataka
             </span>
           </div>
           <h2 style={{ fontSize: '1.55rem', fontWeight: 800, letterSpacing: '-0.02em', color: '#0f172a', margin: 0 }}>
-            Hubballi Central Terminal Command
+            Hubballi Grocery Warehouse
           </h2>
           <p style={{ fontSize: '0.82rem', color: '#475569', marginTop: '5px' }}>
-            Real-time multi-aisle commodity tracking across Tarihal Industrial & Amargol APMC facilities.
+            Live stock, expiry and cold-chain tracking across dry store, cold room and freezer zones.
           </p>
         </div>
 
@@ -123,23 +130,23 @@ export default function Dashboard({ onNavigate }) {
           <div className="kpi-val">{stats?.totalProducts ?? products.length}</div>
           <div className="kpi-footer">
             <span className="trend-badge green">✓ 100% Tracked</span>
-            <span>Commodity items indexed</span>
+            <span>Grocery items indexed</span>
           </div>
         </div>
 
         <div className="kpi-card">
           <div className="kpi-header">
-            <span className="kpi-title">Inventory Health</span>
-            <span className="kpi-icon-pill green">
-              <ShieldCheckIcon size={16} color="#059669" />
+            <span className="kpi-title">Expiry Alerts</span>
+            <span className="kpi-icon-pill red">
+              <ClockIcon size={16} color="#dc2626" />
             </span>
           </div>
-          <div className="kpi-val">
-            {products.length ? Math.round(((products.length - lowStockItems.length) / products.length) * 100) : 100}%
-          </div>
+          <div className="kpi-val">{(stats?.expired || 0) + (stats?.expiringSoon || 0)}</div>
           <div className="kpi-footer">
-            <span className="trend-badge green">{products.length - lowStockItems.length} nominal</span>
-            <span>Above reorder buffer</span>
+            <span className={`trend-badge ${stats?.expired ? 'amber' : 'green'}`}>
+              {stats?.expired || 0} expired
+            </span>
+            <span>{stats?.expiringSoon || 0} expiring in {stats?.expiryAlertDays || 7} days</span>
           </div>
         </div>
 
@@ -185,12 +192,12 @@ export default function Dashboard({ onNavigate }) {
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '18px' }}>
             <div>
               <h3 style={{ fontSize: '0.98rem', fontWeight: 800, color: '#0f172a' }}>
-                Commodity Valuation Breakdown
+                Category Valuation Breakdown
               </h3>
-              <p style={{ fontSize: '0.72rem', color: '#64748b' }}>Capital allocation by commodity sector</p>
+              <p style={{ fontSize: '0.72rem', color: '#64748b' }}>Stock value by grocery section</p>
             </div>
             <span style={{ fontSize: '0.75rem', fontWeight: 700, color: '#2563eb', background: '#eff6ff', padding: '3px 8px', borderRadius: '12px' }}>
-              {categories.length} Sectors
+              {categories.length} Sections
             </span>
           </div>
 
@@ -221,60 +228,54 @@ export default function Dashboard({ onNavigate }) {
           </div>
         </div>
 
-        {/* Physical Facility Storage Rack Map */}
+        {/* Storage Zones (dry / chilled / frozen) */}
         <div className="tile-clean" style={{ padding: '20px 24px' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '18px' }}>
             <div>
               <h3 style={{ fontSize: '0.98rem', fontWeight: 800, color: '#0f172a' }}>
-                Warehouse Aisle Utilization
+                Storage Zones
               </h3>
-              <p style={{ fontSize: '0.72rem', color: '#64748b' }}>Physical bay distribution across terminal zones</p>
+              <p style={{ fontSize: '0.72rem', color: '#64748b' }}>SKUs and stock value by storage condition</p>
             </div>
             <span className="status-pill green">
               <span className="dot" />
-              <span>5 Active Aisles</span>
+              <span>{stats?.perishable || 0} Perishable SKUs</span>
             </span>
           </div>
 
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(130px, 1fr))', gap: '12px' }}>
-            {[
-              { aisle: 'Aisle A', zone: 'APMC Agro & Spices', bays: '4 Bins active', color: '#10b981' },
-              { aisle: 'Aisle B', zone: 'Textiles & Cotton Bales', bays: '3 Bins active', color: '#2563eb' },
-              { aisle: 'Aisle C', zone: 'Industrial Tools & Motors', bays: '3 Bins active', color: '#8b5cf6' },
-              { aisle: 'Aisle D', zone: 'Packaging & Cartons', bays: '3 Bins active', color: '#f59e0b' },
-              { aisle: 'Aisle E', zone: 'Electronics & Scanners', bays: '3 Bins active', color: '#0284c7' },
-            ].map((zone) => (
-              <div
-                key={zone.aisle}
-                style={{
-                  background: '#f8fafc',
-                  border: '1px solid #e2e8f0',
-                  borderRadius: '8px',
-                  padding: '12px',
-                  borderTop: `3px solid ${zone.color}`
-                }}
-              >
-                <div style={{ fontSize: '0.84rem', fontWeight: 800, color: '#0f172a' }}>
-                  {zone.aisle}
+            {(stats?.storageBreakdown || []).map((z) => {
+              const zone = STORAGE_ZONES[z.storage_type] || { label: z.storage_type, area: '', color: '#64748b' };
+              return (
+                <div
+                  key={z.storage_type}
+                  style={{
+                    background: '#f8fafc',
+                    border: '1px solid #e2e8f0',
+                    borderRadius: '8px',
+                    padding: '12px',
+                    borderTop: `3px solid ${zone.color}`
+                  }}
+                >
+                  <div style={{ fontSize: '0.84rem', fontWeight: 800, color: '#0f172a' }}>{zone.label}</div>
+                  <div style={{ fontSize: '0.72rem', color: '#64748b', marginTop: '3px', lineHeight: 1.3 }}>{zone.area}</div>
+                  <div style={{ fontSize: '0.8rem', fontWeight: 700, color: '#0f172a', marginTop: '8px' }}>{formatINR(z.valuation)}</div>
+                  <div style={{
+                    fontSize: '0.68rem',
+                    fontWeight: 700,
+                    color: zone.color,
+                    marginTop: '6px',
+                    background: '#ffffff',
+                    padding: '2px 7px',
+                    borderRadius: '4px',
+                    display: 'inline-block',
+                    border: '1px solid #e2e8f0'
+                  }}>
+                    {z.count} SKUs
+                  </div>
                 </div>
-                <div style={{ fontSize: '0.72rem', color: '#64748b', marginTop: '3px', lineHeight: 1.3 }}>
-                  {zone.zone}
-                </div>
-                <div style={{
-                  fontSize: '0.68rem',
-                  fontWeight: 700,
-                  color: zone.color,
-                  marginTop: '8px',
-                  background: '#ffffff',
-                  padding: '2px 7px',
-                  borderRadius: '4px',
-                  display: 'inline-block',
-                  border: '1px solid #e2e8f0'
-                }}>
-                  {zone.bays}
-                </div>
-              </div>
-            ))}
+              );
+            })}
           </div>
         </div>
       </div>
@@ -285,6 +286,64 @@ export default function Dashboard({ onNavigate }) {
         gridTemplateColumns: 'repeat(auto-fit, minmax(360px, 1fr))',
         gap: '20px'
       }}>
+        {/* Expiry Watchlist */}
+        <div className="tile-clean" style={{ padding: '20px 24px' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '14px' }}>
+            <h3 style={{ fontSize: '0.98rem', fontWeight: 800, color: '#0f172a' }}>
+              Expiry Watchlist
+            </h3>
+            <span style={{ fontSize: '0.72rem', fontWeight: 600, color: '#64748b' }}>
+              Next {stats?.expiryAlertDays || 7} days · {formatINR(stats?.expiredValue)} expired stock
+            </span>
+          </div>
+
+          {(stats?.expiringList || []).length === 0 ? (
+            <div style={{ textAlign: 'center', padding: '36px 10px', color: '#64748b' }}>
+              <div style={{ marginBottom: '8px' }}>
+                <ShieldCheckIcon size={28} color="#059669" />
+              </div>
+              <div style={{ fontWeight: 700, fontSize: '0.88rem', color: '#0f172a' }}>Nothing expiring soon</div>
+            </div>
+          ) : (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+              {stats.expiringList.map((item) => {
+                const expired = item.days_to_expiry < 0;
+                return (
+                  <div
+                    key={item.id}
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      padding: '9px 12px',
+                      background: expired ? '#fef2f2' : '#fffdf7',
+                      border: `1px solid ${expired ? '#fecaca' : '#fde68a'}`,
+                      borderRadius: '6px'
+                    }}
+                  >
+                    <div>
+                      <div style={{ fontWeight: 700, fontSize: '0.82rem', color: '#0f172a' }}>{item.name}</div>
+                      <div style={{ fontSize: '0.7rem', color: '#64748b', fontFamily: 'JetBrains Mono, monospace' }}>
+                        {item.batch_no || item.sku} · {item.quantity} {item.unit}
+                      </div>
+                    </div>
+                    <span style={{
+                      padding: '2px 8px',
+                      borderRadius: '12px',
+                      fontSize: '0.72rem',
+                      fontWeight: 700,
+                      background: expired ? '#fee2e2' : '#fef3c7',
+                      color: expired ? '#b91c1c' : '#92400e'
+                    }}>
+                      {expired ? 'Expired' : item.days_to_expiry === 0 ? 'Today' : `${item.days_to_expiry}d left`}
+                    </span>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
+
         {/* Low Stock Watchlist */}
         <div className="tile-clean" style={{ padding: '20px 24px' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '14px' }}>
@@ -342,7 +401,7 @@ export default function Dashboard({ onNavigate }) {
         <div className="tile-clean" style={{ padding: '20px 24px' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '14px' }}>
             <h3 style={{ fontSize: '0.98rem', fontWeight: 800, color: '#0f172a' }}>
-              Active Commodity Registry
+              Recently Updated Items
             </h3>
             <button
               onClick={() => onNavigate('inventory')}

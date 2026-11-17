@@ -8,6 +8,15 @@ const DEMO_ACCOUNTS = [
   { username: 'staff',   password: 'staff123',   role: 'STAFF',   label: 'Staff',   desc: 'Floor Operations & Dispatches', icon: '👷' },
 ];
 
+// Distinguish "server down / unreachable" from "wrong password"
+const describeLoginError = (err, fallback) => {
+  if (!err.response) return 'Cannot reach the WMS server on port 4000. Is the backend running (npm start)?';
+  if (err.response.status >= 500 && !err.response.data?.error) {
+    return 'WMS server error. Check the terminal running npm start for details.';
+  }
+  return err.response.data?.error || fallback;
+};
+
 export default function Login({ onLoginSuccess }) {
   const [view, setView] = useState('login'); // 'login' | 'reset'
 
@@ -38,7 +47,7 @@ export default function Login({ onLoginSuccess }) {
       const res = await API.post('/auth/login', { username, password });
       onLoginSuccess(res.data);
     } catch (err) {
-      setLoginError(err.response?.data?.error || 'Invalid credentials. Please verify your login details.');
+      setLoginError(describeLoginError(err, 'Invalid credentials. Please verify your login details.'));
     } finally {
       setLoginLoading(false);
     }
@@ -53,7 +62,7 @@ export default function Login({ onLoginSuccess }) {
       const res = await API.post('/auth/login', { username: acc.username, password: acc.password });
       onLoginSuccess(res.data);
     } catch (err) {
-      setLoginError(err.response?.data?.error || 'Login failed');
+      setLoginError(describeLoginError(err, 'Login failed'));
     } finally {
       setLoginLoading(false);
     }
@@ -143,10 +152,10 @@ export default function Login({ onLoginSuccess }) {
           </div>
 
           <h2 style={{ fontSize: '1.35rem', fontWeight: 800, color: '#0f172a', letterSpacing: '-0.02em', margin: 0 }}>
-            Hubballi Central Logistics
+            Hubballi Grocery Warehouse
           </h2>
           <p style={{ fontSize: '0.78rem', color: '#64748b', marginTop: '4px' }}>
-            Warehouse Management System · Facility WH-01
+            Grocery Warehouse Management System · Facility WH-01
           </p>
         </div>
 
