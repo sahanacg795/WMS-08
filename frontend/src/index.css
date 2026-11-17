@@ -248,6 +248,7 @@ code, .font-mono {
 .app-main {
   margin-left: var(--sidebar-w);
   flex: 1;
+  min-width: 0; /* let wide tables scroll inside instead of stretching the page */
   display: flex;
   flex-direction: column;
   min-height: 100vh;
@@ -434,6 +435,7 @@ code, .font-mono {
 .kpi-icon-pill.green  { background: var(--success-bg); color: var(--success); }
 .kpi-icon-pill.amber  { background: var(--warning-bg); color: var(--warning); }
 .kpi-icon-pill.indigo { background: #f5f3ff; color: #7c3aed; }
+.kpi-icon-pill.red    { background: var(--danger-bg); color: var(--danger); }
 
 .kpi-val {
   font-size: 1.65rem;
@@ -483,7 +485,8 @@ code, .font-mono {
 
 .search-field {
   position: relative;
-  flex: 1;
+  flex: 1 1 260px;
+  min-width: 240px;
   max-width: 380px;
 }
 
@@ -610,6 +613,20 @@ code, .font-mono {
   border-color: var(--border-strong);
 }
 
+.btn-action.danger {
+  background: var(--danger);
+  color: #ffffff;
+}
+
+.btn-action.danger:hover {
+  background: #b91c1c;
+}
+
+.btn-action:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
 /* ── High-Density Logistics Table ───────────────────────────── */
 .logistics-table-container {
   background: var(--bg-surface);
@@ -679,6 +696,7 @@ code, .font-mono {
 
 /* ── Table Cell Special Elements ────────────────────────────── */
 .sku-badge {
+  white-space: nowrap;
   display: inline-flex;
   align-items: center;
   gap: 5px;
@@ -883,13 +901,29 @@ code, .font-mono {
   box-shadow: var(--shadow-elevated);
   width: 100%;
   max-width: 560px;
-  max-height: 90vh;
-  overflow-y: auto;
+  max-height: calc(100vh - 40px);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
   border: 1px solid var(--border-light);
   animation: slideUp 180ms ease;
 }
 
+/* Header and footer stay fixed; only the body scrolls */
+.modal-content > form {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+.modal-content.modal-sm {
+  max-width: 420px;
+}
+
 .modal-header-pro {
+  flex-shrink: 0;
+  gap: 12px;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -931,6 +965,61 @@ code, .font-mono {
 
 .modal-body-pro {
   padding: 20px 24px;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.modal-close-btn {
+  flex-shrink: 0;
+}
+
+.form-check-pro {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.8rem;
+  color: var(--text-main);
+  margin-bottom: 16px;
+  cursor: pointer;
+}
+
+.form-check-pro input {
+  width: 16px;
+  height: 16px;
+  accent-color: var(--brand-blue);
+  cursor: pointer;
+}
+
+/* Confirm dialog */
+.confirm-body {
+  display: flex;
+  gap: 14px;
+  align-items: flex-start;
+}
+
+.confirm-icon {
+  flex-shrink: 0;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: var(--danger-bg);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.confirm-text {
+  font-size: 0.88rem;
+  color: var(--text-main);
+  line-height: 1.45;
+  margin: 0;
+}
+
+.confirm-hint {
+  font-size: 0.78rem;
+  color: var(--text-secondary);
+  margin: 6px 0 0;
 }
 
 .form-group-pro {
@@ -977,6 +1066,7 @@ code, .font-mono {
 }
 
 .modal-footer-pro {
+  flex-shrink: 0;
   display: flex;
   align-items: center;
   justify-content: flex-end;
@@ -1085,6 +1175,16 @@ code, .font-mono {
 @media (max-width: 1100px) {
   .kpi-row {
     grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+@media (max-width: 560px) {
+  .form-grid-2 {
+    grid-template-columns: 1fr;
+    gap: 0;
+  }
+  .modal-overlay {
+    padding: 10px;
   }
 }
 

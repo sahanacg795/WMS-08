@@ -37,6 +37,9 @@ async function initDatabase() {
     db.run(schemaSql);
   }
 
+  // 1b. Migrate older databases: add grocery columns if they are missing
+  migrateGroceryColumns();
+
   // 2. Check if data needs to be seeded from data.sql
   const result = db.exec('SELECT COUNT(*) AS cnt FROM categories');
   const count = result[0]?.values[0]?.[0] || 0;
@@ -60,6 +63,26 @@ async function initDatabase() {
   save();
 
   return db;
+}
+
+// Columns added for the grocery-only scope. schema.sql already has them for
+// new databases; this only patches databases created before the change.
+const GROCERY_COLUMNS = [
+  ['unit', "VARCHAR(20) NOT NULL DEFAULT 'pcs'"],
+  ['batch_no', 'VARCHAR(50)'],
+  ['expiry_date', 'DATE'],
+  ['is_perishable', 'INTEGER NOT NULL DEFAULT 0'],
+  ['storage_type', "VARCHAR(20) NOT NULL DEFAULT 'AMBIENT'"],
+];
+
+function migrateGroceryColumns() {
+  const existing = new Set(getAll('PRAGMA table_info(products)').map((c) => c.name));
+  for (const [name, type] of GROCERY_COLUMNS) {
+    if (!existing.has(name)) {
+      db.run(`ALTER TABLE products ADD COLUMN ${name} ${type}`);
+      console.log(`  Migrated: added products.${name}`);
+    }
+  }
 }
 
 // ── Helpers ──────────────────────────────────────────────────

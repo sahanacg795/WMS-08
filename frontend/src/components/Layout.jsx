@@ -1,4 +1,5 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
+import API from '../api/axios';
 import {
   BrandLogoSvg,
   DashboardIcon,
@@ -11,8 +12,8 @@ import {
 
 const navItems = [
   { key: 'dashboard',  Icon: DashboardIcon, label: 'Operations Dashboard', active: true, badge: 'Live' },
-  { key: 'inventory',  Icon: InventoryIcon, label: 'Inventory Master',     active: true, badge: '16' },
-  { key: 'categories', Icon: CategoryIcon,  label: 'Categories',           active: true, badge: '5' },
+  { key: 'inventory',  Icon: InventoryIcon, label: 'Inventory Master',     active: true, countKey: 'products' },
+  { key: 'categories', Icon: CategoryIcon,  label: 'Categories',           active: true, countKey: 'categories' },
   { key: 'orders',     Icon: OrdersIcon,    label: 'Dispatch & Orders',     active: false, badge: 'Phase 2' },
   { key: 'reports',    Icon: AnalyticsIcon, label: 'Logistics Analytics',   active: false, badge: 'Phase 3' },
 ];
@@ -30,6 +31,14 @@ export default function Layout({ activePage, onNavigate, currentUser, onLogout, 
     ? currentUser.fullName.split(' ').map(n => n[0]).join('').slice(0, 2).toUpperCase()
     : (currentUser?.username?.slice(0, 2).toUpperCase() || 'OP');
 
+  // Live sidebar counts (refreshed whenever the page changes)
+  const [counts, setCounts] = useState({});
+  useEffect(() => {
+    Promise.all([API.get('/products/stats'), API.get('/categories')])
+      .then(([stats, cats]) => setCounts({ products: stats.data.totalProducts, categories: cats.data.length }))
+      .catch(() => {});
+  }, [activePage]);
+
   return (
     <div className="app-container">
       {/* ── Modern Clean Slate Sidebar ── */}
@@ -40,7 +49,7 @@ export default function Layout({ activePage, onNavigate, currentUser, onLogout, 
           </div>
           <div className="sidebar-brand-text">
             <h1>HCL WMS</h1>
-            <span>Hubballi Logistics</span>
+            <span>Hubballi Grocery Hub</span>
           </div>
         </div>
 
@@ -60,7 +69,9 @@ export default function Layout({ activePage, onNavigate, currentUser, onLogout, 
                   <ItemIcon size={18} color={activePage === item.key ? '#1d4ed8' : '#64748b'} />
                 </span>
                 <span>{item.label}</span>
-                {item.badge && <span className="nav-badge">{item.badge}</span>}
+                {(item.badge || counts[item.countKey] !== undefined) && (
+                  <span className="nav-badge">{item.badge || counts[item.countKey]}</span>
+                )}
               </button>
             );
           })}
@@ -73,7 +84,7 @@ export default function Layout({ activePage, onNavigate, currentUser, onLogout, 
             <span>Terminal KA-HUB-01</span>
           </div>
           <div className="hub-sub">
-            Tarihal & APMC Hub, Karnataka
+            Grocery Distribution, Hubballi
           </div>
         </div>
       </aside>
@@ -85,7 +96,7 @@ export default function Layout({ activePage, onNavigate, currentUser, onLogout, 
           <div className="top-bar-left">
             <div className="terminal-badge">
               <LocationPinIcon size={15} color="#2563eb" />
-              <span>Hubballi Central Warehouse (WH-01)</span>
+              <span>Hubballi Grocery Warehouse (WH-01)</span>
             </div>
             <div className="status-pill-system">
               <span className="dot" />

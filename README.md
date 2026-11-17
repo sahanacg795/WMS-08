@@ -27,7 +27,9 @@ The project is structured into three progressive, modular phases:
 ### 🟢 Phase 1: Core Inventory & Auth (Current)
 * **Authentication & RBAC:** Three distinct operator roles (`ADMIN`, `MANAGER`, `STAFF`) with quick 1-click login and a self-service credential recovery tool to reset passwords, usernames, and roles.
 * **Master Inventory Catalog:** Track commodities with SKU code, unit valuation (INR ₹), physical stock, minimum reorder threshold, and warehouse rack/aisle locations.
-* **Categories:** Organized by Hubballi commercial sectors (Agro & Spices, Textiles & Cotton, Industrial Tools, Packaging, Electronics).
+* **Grocery-only scope:** 8 grocery categories (Staples & Grains, Pulses & Spices, Edible Oils & Ghee, Dairy & Eggs, Fruits & Vegetables, Beverages, Packaged Foods & Snacks, Frozen Foods).
+* **Grocery fields:** unit of measure, batch/lot number, expiry date, perishable flag and storage type (Ambient / Chilled / Frozen).
+* **Expiry control:** expiring-soon (7 days) and expired alerts on the dashboard, FEFO pick list (`GET /api/products/fefo?q=`), and expired batches cannot be dispatched.
 * **High-Density Operations Dashboard:** Visual inventory health metrics, commodity valuation breakdown bars, warehouse aisle utilization map, and low-stock attention queues.
 * **Zero-Friction Engine:** Pure WebAssembly SQLite (`sql.js`) that persists directly to disk with zero native dependencies.
 
@@ -41,6 +43,30 @@ The project is structured into three progressive, modular phases:
 * **Supplier Directory:** Partner directory (Tarihal manufacturers, APMC commission agents) with status tracking (`ACTIVE`, `INACTIVE`, `BLOCKED`).
 * **Advanced Visual Analytics:** Historical volume trends, monthly turnover rate, and sector velocity charts.
 * **Data Export:** CSV and PDF ledger export for audit compliance.
+
+---
+
+## 📸 Screenshots
+
+Captured from a fresh install (Phase 1, seeded data, signed in as `admin`).
+
+### Operator Sign In
+![Operator sign-in screen with quick role login](docs/screenshots/01-login.png)
+
+### Reset Credentials
+![Reset credentials tab on the login screen](docs/screenshots/02-reset-credentials.png)
+
+### Operations Dashboard
+![Operations dashboard with stock health, valuation breakdown and aisle utilization](docs/screenshots/03-dashboard.png)
+
+### Inventory Master
+![Inventory master table with search, filters and quick stock adjustments](docs/screenshots/04-inventory.png)
+
+### Register New SKU
+![Register new warehouse SKU dialog](docs/screenshots/05-product-modal.png)
+
+### Categories
+![Commodity categories with SKU counts](docs/screenshots/06-categories.png)
 
 ---
 

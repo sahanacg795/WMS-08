@@ -1,5 +1,7 @@
 import React, { useState, useEffect } from 'react';
 
+const UNITS = ['kg', 'g', 'L', 'ml', 'pcs', 'pack', 'pouch', 'bag', 'box', 'tray', 'tin', 'jar', 'cup', 'dozen'];
+
 export default function ProductModal({ product, categories, onSave, onClose }) {
   const isEdit = Boolean(product);
   const [form, setForm] = useState({
@@ -11,6 +13,11 @@ export default function ProductModal({ product, categories, onSave, onClose }) {
     min_stock_level: '10',
     location: '',
     category_id: '',
+    unit: 'pcs',
+    batch_no: '',
+    expiry_date: '',
+    is_perishable: false,
+    storage_type: 'AMBIENT',
   });
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
@@ -26,12 +33,18 @@ export default function ProductModal({ product, categories, onSave, onClose }) {
         min_stock_level: product.min_stock_level?.toString() || '10',
         location: product.location || '',
         category_id: product.category_id?.toString() || '',
+        unit: product.unit || 'pcs',
+        batch_no: product.batch_no || '',
+        expiry_date: product.expiry_date || '',
+        is_perishable: Boolean(product.is_perishable),
+        storage_type: product.storage_type || 'AMBIENT',
       });
     }
   }, [product]);
 
   const handleChange = (e) => {
-    setForm({ ...form, [e.target.name]: e.target.value });
+    const { name, type, checked, value } = e.target;
+    setForm({ ...form, [name]: type === 'checkbox' ? checked : value });
     setError('');
   };
 
@@ -42,7 +55,11 @@ export default function ProductModal({ product, categories, onSave, onClose }) {
   const handleSubmit = async (e) => {
     e.preventDefault();
     if (!form.sku.trim() || !form.name.trim()) {
-      setError('SKU and Commodity Name are required fields.');
+      setError('SKU and Item Name are required fields.');
+      return;
+    }
+    if (form.is_perishable && !form.expiry_date) {
+      setError('Perishable items need an expiry date.');
       return;
     }
     setSaving(true);
@@ -53,6 +70,9 @@ export default function ProductModal({ product, categories, onSave, onClose }) {
         quantity: parseInt(form.quantity, 10) || 0,
         min_stock_level: parseInt(form.min_stock_level, 10) || 10,
         category_id: form.category_id ? parseInt(form.category_id, 10) : null,
+        batch_no: form.batch_no.trim() || null,
+        expiry_date: form.expiry_date || null,
+        is_perishable: form.is_perishable ? 1 : 0,
       });
     } catch (err) {
       setError(err.response?.data?.error || err.message || 'Save failed');
@@ -66,7 +86,7 @@ export default function ProductModal({ product, categories, onSave, onClose }) {
         <div className="modal-header-pro">
           <div>
             <h3>{isEdit ? 'Update SKU Specification' : 'Register New Warehouse SKU'}</h3>
-            <p>Facility: Hubballi Central Logistics & Warehousing Hub</p>
+            <p>Facility: Hubballi Grocery Warehouse</p>
           </div>
           <button className="modal-close-btn" onClick={onClose}>✕</button>
         </div>
@@ -96,13 +116,13 @@ export default function ProductModal({ product, categories, onSave, onClose }) {
                   className="font-mono"
                   value={form.sku}
                   onChange={handleChange}
-                  placeholder="e.g. HUB-AGR-005"
+                  placeholder="e.g. GRO-DAI-006"
                   autoFocus
                 />
               </div>
 
               <div className="form-group-pro">
-                <label>Commodity Category</label>
+                <label>Grocery Category</label>
                 <select name="category_id" value={form.category_id} onChange={handleChange}>
                   <option value="">— Select Category —</option>
                   {categories.map((c) => (
@@ -113,29 +133,29 @@ export default function ProductModal({ product, categories, onSave, onClose }) {
             </div>
 
             <div className="form-group-pro">
-              <label>Commodity / Item Name *</label>
+              <label>Item Name *</label>
               <input
                 name="name"
                 value={form.name}
                 onChange={handleChange}
-                placeholder="e.g. Byadgi Premium Red Chilli Bales"
+                placeholder="e.g. Toned Milk 500 ml"
               />
             </div>
 
             <div className="form-group-pro">
-              <label>Description & Packaging Specification</label>
+              <label>Description & Pack Size</label>
               <textarea
                 name="description"
                 value={form.description}
                 onChange={handleChange}
-                placeholder="Packaging type, lot details, quality grade..."
+                placeholder="Pack size, variety, grade..."
                 rows={2}
               />
             </div>
 
             <div className="form-grid-2">
               <div className="form-group-pro">
-                <label>Unit Valuation (₹ INR)</label>
+                <label>Price per Unit (₹ INR)</label>
                 <input
                   name="price"
                   type="number"
@@ -162,6 +182,57 @@ export default function ProductModal({ product, categories, onSave, onClose }) {
 
             <div className="form-grid-2">
               <div className="form-group-pro">
+                <label>Unit of Measure</label>
+                <select name="unit" value={form.unit} onChange={handleChange}>
+                  {UNITS.map((u) => <option key={u} value={u}>{u}</option>)}
+                </select>
+              </div>
+
+              <div className="form-group-pro">
+                <label>Storage Type</label>
+                <select name="storage_type" value={form.storage_type} onChange={handleChange}>
+                  <option value="AMBIENT">Ambient (dry store)</option>
+                  <option value="CHILLED">Chilled (cold room)</option>
+                  <option value="FROZEN">Frozen (freezer)</option>
+                </select>
+              </div>
+            </div>
+
+            <div className="form-grid-2">
+              <div className="form-group-pro">
+                <label>Batch / Lot No.</label>
+                <input
+                  name="batch_no"
+                  className="font-mono"
+                  value={form.batch_no}
+                  onChange={handleChange}
+                  placeholder="e.g. B-MLK-1117B"
+                />
+              </div>
+
+              <div className="form-group-pro">
+                <label>Expiry Date{form.is_perishable ? ' *' : ''}</label>
+                <input
+                  name="expiry_date"
+                  type="date"
+                  value={form.expiry_date}
+                  onChange={handleChange}
+                />
+              </div>
+            </div>
+
+            <label className="form-check-pro">
+              <input
+                type="checkbox"
+                name="is_perishable"
+                checked={form.is_perishable}
+                onChange={handleChange}
+              />
+              Perishable item (short shelf life, expiry date required)
+            </label>
+
+            <div className="form-grid-2">
+              <div className="form-group-pro">
                 <label>Minimum Stock Threshold</label>
                 <input
                   name="min_stock_level"
@@ -179,7 +250,7 @@ export default function ProductModal({ product, categories, onSave, onClose }) {
                   name="location"
                   value={form.location}
                   onChange={handleChange}
-                  placeholder="e.g. Aisle A — Bay 4"
+                  placeholder="e.g. Cold Room - Rack 2"
                 />
               </div>
             </div>
@@ -187,7 +258,7 @@ export default function ProductModal({ product, categories, onSave, onClose }) {
             {/* Quick location chips */}
             <div style={{ marginTop: '-4px', marginBottom: '12px' }}>
               <span style={{ fontSize: '0.7rem', color: '#64748b', marginRight: '6px' }}>Quick assign:</span>
-              {['Aisle A — Bay 1', 'Aisle B — Bay 2', 'Aisle C — Bay 3', 'Aisle D — Bay 1'].map((loc) => (
+              {['Dry Store A - Bay 1', 'Cold Room - Rack 1', 'Freezer - Rack 1'].map((loc) => (
                 <button
                   key={loc}
                   type="button"
