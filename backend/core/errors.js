@@ -1,9 +1,13 @@
-// Shared error type for all engines. Services throw HttpError; the
-// engine router (via wrap) turns it into a JSON response.
+// Shared error type for all engines. Services throw HttpError; the global
+// error handler in server.js turns it into a JSON response.
+//   status  - HTTP status code
+//   message - human-readable reason
+//   details - optional extra JSON (e.g. the original result for a 409 replay)
 class HttpError extends Error {
-  constructor(status, message) {
+  constructor(status, message, details) {
     super(message);
     this.status = status;
+    if (details !== undefined) this.details = details;
   }
 }
 

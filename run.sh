@@ -16,5 +16,13 @@ if [ ! -d "node_modules" ] || [ ! -d "backend/node_modules" ] || [ ! -d "fronten
     npm run install:all
 fi
 
+if [ ! -f "backend/.env" ]; then
+    cp backend/.env.example backend/.env
+    echo ""
+    echo "Created backend/.env from backend/.env.example."
+    echo "Set your MySQL user/password in backend/.env, then run ./run.sh again."
+    exit 1
+fi
+
 echo "🚀 Starting Backend (port 4000) & Frontend (port 3000)..."
 npm start

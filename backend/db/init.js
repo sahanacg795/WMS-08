@@ -1,127 +1,119 @@
-const initSqlJs = require('sql.js');
+// ====================================================================
+// MySQL data layer (mysql2, pure JavaScript - no native build needed)
+// Connection settings come from backend/.env (see .env.example).
+// On startup: creates the database if missing, runs database/schema.sql,
+// and seeds database/data.sql when the tables are empty.
+// ====================================================================
+const mysql = require('mysql2/promise');
 const path = require('path');
 const fs = require('fs');
 
-const DATA_DIR = path.join(__dirname, '..', 'data');
-const DB_PATH = path.join(DATA_DIR, 'warehouse.db');
-
-// SQL script paths
 const SCHEMA_SQL_PATH = path.join(__dirname, '..', '..', 'database', 'schema.sql');
 const DATA_SQL_PATH = path.join(__dirname, '..', '..', 'database', 'data.sql');
 
-let db = null;
+const config = {
+  host: process.env.DB_HOST || '127.0.0.1',
+  port: Number(process.env.DB_PORT) || 3306,
+  user: process.env.DB_USER || 'root',
+  password: process.env.DB_PASSWORD || '',
+  database: process.env.DB_NAME || 'hubballi_wms',
+};
+
+let pool = null;
 
 async function initDatabase() {
-  if (!fs.existsSync(DATA_DIR)) {
-    fs.mkdirSync(DATA_DIR, { recursive: true });
+  // 1. Create the database if it does not exist (separate connection, no DB selected)
+  const admin = await mysql.createConnection({
+    host: config.host, port: config.port, user: config.user, password: config.password,
+  });
+  await admin.query(
+    `CREATE DATABASE IF NOT EXISTS \`${config.database}\` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci`
+  );
+  await admin.end();
+
+  // 2. Connection pool for the app
+  pool = mysql.createPool({
+    ...config,
+    waitForConnections: true,
+    connectionLimit: 10,
+    multipleStatements: true, // needed to run the .sql scripts
+    decimalNumbers: true,     // DECIMAL -> JS number (not string)
+    dateStrings: true,        // DATE/DATETIME -> 'YYYY-MM-DD' strings (no timezone shifts)
+    timezone: 'local',
+  });
+
+  // 3. Refuse to run on a database built by the older (pre-ledger) schema,
+  //    where stock lived in products.quantity. `npm run db:reset` rebuilds it.
+  const [[old]] = await pool.query(
+    `SELECT COUNT(*) AS n FROM information_schema.columns
+     WHERE table_schema = ? AND table_name = 'products' AND column_name = 'quantity'`,
+    [config.database]
+  );
+  if (old.n > 0) {
+    const err = new Error(
+      `Database "${config.database}" uses the old schema (stock in products.quantity). ` +
+      'Run "npm run db:reset --prefix backend" to rebuild it with the ledger design (this deletes its data).'
+    );
+    err.code = 'OLD_SCHEMA';
+    throw err;
   }
 
-  const SQL = await initSqlJs();
+  // 4. Tables
+  await pool.query(fs.readFileSync(SCHEMA_SQL_PATH, 'utf-8'));
+  console.log(`  MySQL connected: ${config.user}@${config.host}:${config.port}/${config.database}`);
 
-  // Load existing DB or create new one
-  if (fs.existsSync(DB_PATH)) {
-    const buffer = fs.readFileSync(DB_PATH);
-    db = new SQL.Database(buffer);
-    console.log('  📂  Loaded existing database from ./data/warehouse.db');
-  } else {
-    db = new SQL.Database();
-    console.log('  🆕  Created new database');
+  // 5. Seed when empty
+  const [[{ users }]] = await pool.query('SELECT COUNT(*) AS users FROM users');
+  if (users === 0 && fs.existsSync(DATA_SQL_PATH)) {
+    console.log('  Seeding database from database/data.sql...');
+    await pool.query(fs.readFileSync(DATA_SQL_PATH, 'utf-8'));
+    console.log('  Seeded users, categories, bins, products, batches and opening ledger');
   }
-
-  // Enable foreign keys
-  db.run('PRAGMA foreign_keys = ON');
-
-  // 1. Run schema.sql to ensure tables exist
-  if (fs.existsSync(SCHEMA_SQL_PATH)) {
-    const schemaSql = fs.readFileSync(SCHEMA_SQL_PATH, 'utf-8');
-    db.run(schemaSql);
-  }
-
-  // 1b. Migrate older databases: add grocery columns if they are missing
-  migrateGroceryColumns();
-
-  // 2. Check if data needs to be seeded from data.sql
-  const result = db.exec('SELECT COUNT(*) AS cnt FROM categories');
-  const count = result[0]?.values[0]?.[0] || 0;
-  
-  let userCount = 0;
-  try {
-    const userRes = db.exec('SELECT COUNT(*) AS cnt FROM users');
-    userCount = userRes[0]?.values[0]?.[0] || 0;
-  } catch (e) {
-    userCount = 0;
-  }
-
-  if ((count === 0 || userCount === 0) && fs.existsSync(DATA_SQL_PATH)) {
-    console.log('  🌱  Seeding database from database/data.sql...');
-    const dataSql = fs.readFileSync(DATA_SQL_PATH, 'utf-8');
-    db.run(dataSql);
-    console.log('  ✅  Seeded users, categories & products from data.sql');
-  }
-
-  // Persist to disk
-  save();
-
-  return db;
+  return pool;
 }
 
-// Columns added for the grocery-only scope. schema.sql already has them for
-// new databases; this only patches databases created before the change.
-const GROCERY_COLUMNS = [
-  ['unit', "VARCHAR(20) NOT NULL DEFAULT 'pcs'"],
-  ['batch_no', 'VARCHAR(50)'],
-  ['expiry_date', 'DATE'],
-  ['is_perishable', 'INTEGER NOT NULL DEFAULT 0'],
-  ['storage_type', "VARCHAR(20) NOT NULL DEFAULT 'AMBIENT'"],
-];
-
-function migrateGroceryColumns() {
-  const existing = new Set(getAll('PRAGMA table_info(products)').map((c) => c.name));
-  for (const [name, type] of GROCERY_COLUMNS) {
-    if (!existing.has(name)) {
-      db.run(`ALTER TABLE products ADD COLUMN ${name} ${type}`);
-      console.log(`  Migrated: added products.${name}`);
-    }
-  }
-}
-
-// ── Helpers ──────────────────────────────────────────────────
-function runQuery(sql, params = []) {
-  return db.run(sql, params);
-}
-
-function getAll(sql, params = []) {
-  const stmt = db.prepare(sql);
-  stmt.bind(params);
-  const rows = [];
-  while (stmt.step()) {
-    rows.push(stmt.getAsObject());
-  }
-  stmt.free();
+// ── Query helpers ────────────────────────────────────────────
+// `conn` is optional: pass the connection from withTransaction() to run
+// inside a transaction; otherwise the pool is used.
+async function getAll(sql, params = [], conn = pool) {
+  const [rows] = await conn.query(sql, params);
   return rows;
 }
 
-function getOne(sql, params = []) {
-  const stmt = db.prepare(sql);
-  stmt.bind(params);
-  let row = null;
-  if (stmt.step()) {
-    row = stmt.getAsObject();
+async function getOne(sql, params = [], conn = pool) {
+  const [rows] = await conn.query(sql, params);
+  return rows[0] || null;
+}
+
+async function runQuery(sql, params = [], conn = pool) {
+  const [result] = await conn.query(sql, params);
+  return result; // { affectedRows, insertId, ... }
+}
+
+async function insertAndGetId(sql, params = [], conn = pool) {
+  const [result] = await conn.query(sql, params);
+  return result.insertId;
+}
+
+// Runs fn(conn) in a single transaction: commits if it resolves,
+// rolls back if it throws. Use for multi-step writes (e.g. orders).
+async function withTransaction(fn) {
+  const conn = await pool.getConnection();
+  try {
+    await conn.beginTransaction();
+    const result = await fn(conn);
+    await conn.commit();
+    return result;
+  } catch (err) {
+    await conn.rollback();
+    throw err;
+  } finally {
+    conn.release();
   }
-  stmt.free();
-  return row;
 }
 
-function insertAndGetId(sql, params = []) {
-  db.run(sql, params);
-  const result = db.exec('SELECT last_insert_rowid() AS id');
-  return result[0]?.values[0]?.[0];
+async function closeDatabase() {
+  if (pool) await pool.end();
 }
 
-function save() {
-  const data = db.export();
-  const buffer = Buffer.from(data);
-  fs.writeFileSync(DB_PATH, buffer);
-}
-
-module.exports = { initDatabase, getAll, getOne, runQuery, insertAndGetId, save };
+module.exports = { initDatabase, closeDatabase, getAll, getOne, runQuery, insertAndGetId, withTransaction, config };

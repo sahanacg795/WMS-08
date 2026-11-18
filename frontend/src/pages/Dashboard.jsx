@@ -310,7 +310,7 @@ export default function Dashboard({ onNavigate }) {
                 const expired = item.days_to_expiry < 0;
                 return (
                   <div
-                    key={item.id}
+                    key={`${item.batch_id}-${item.location_code}`}
                     style={{
                       display: 'flex',
                       alignItems: 'center',

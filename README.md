@@ -3,7 +3,7 @@
 > **Hubballi Central Logistics & Warehousing Hub**  
 > Serving APMC Amargol, Tarihal Industrial Estate & Gabbur facilities, Karnataka, India.
 
-A lightweight, zero-dependency, cross-platform implementation of the Warehouse Management System designed to run on **Windows, macOS, and Linux** with **zero setup** — no external MySQL daemon, no Java runtime, and no native C++ compilation required.
+A lightweight, cross-platform grocery Warehouse Management System for **Windows, macOS, and Linux**: Node.js + Express backend on **MySQL 8**, React + Vite frontend. No Java runtime and no native C++ compilation required (the MySQL driver `mysql2` is pure JavaScript).
 
 ---
 
@@ -31,7 +31,7 @@ The project is structured into three progressive, modular phases:
 * **Grocery fields:** unit of measure, batch/lot number, expiry date, perishable flag and storage type (Ambient / Chilled / Frozen).
 * **Expiry control:** expiring-soon (7 days) and expired alerts on the dashboard, FEFO pick list (`GET /api/products/fefo?q=`), and expired batches cannot be dispatched.
 * **High-Density Operations Dashboard:** Visual inventory health metrics, commodity valuation breakdown bars, warehouse aisle utilization map, and low-stock attention queues.
-* **Zero-Friction Engine:** Pure WebAssembly SQLite (`sql.js`) that persists directly to disk with zero native dependencies.
+* **MySQL 8 Storage:** InnoDB tables with foreign keys, unique constraints and a non-negative stock check; stock movements run in transactions with row locks.
 
 ### 🟡 Phase 2: Inward/Outward Order Fulfillment (Next)
 * **Inbound (Purchase Orders):** Receiving goods from local farmers and manufacturers; automatically increments bin stock upon arrival.
@@ -72,14 +72,18 @@ Captured from a fresh install (Phase 1, seeded data, signed in as `admin`).
 
 ## 🔑 Default Login Credentials & Roles
 
-| Role | Username | Password | Full Name / Scope | Email |
-|---|---|---|---|---|
-| 👑 **ADMIN** | `admin` | `admin123` | Admin | `admin@hubballiwms.in` |
-| 🏢 **MANAGER** | `manager` | `manager123` | Manager | `manager@hubballiwms.in` |
-| 👷 **STAFF** | `staff` | `staff123` | Staff | `staff@hubballiwms.in` |
+Six roles from the Sprint 1 design. Passwords are stored as bcrypt hashes; login returns a JWT token that every other endpoint requires.
 
-> 💡 **Forgot Password or Need a Role Change?**  
-> On the login screen, click the **"Reset Credentials"** tab. Enter the target username or email to update the password, assign a new role, or rename the username. The backend will update SQLite and auto-fill your login form immediately.
+| Role | Username | Password | Can do |
+|---|---|---|---|
+| **ADMIN** | `admin` | `admin123` | Everything, including user and role changes |
+| **MANAGER** | `manager` | `manager123` | All stock operations, master data, ledger |
+| **RECEIVING** | `receiving` | `receiving123` | Create batches, stock-in, returns, view ledger |
+| **WAREHOUSE** | `warehouse` | `warehouse123` | Products, bins, batches, stock-in, adjustments, transfers |
+| **ORDER** | `order` | `order123` | Read stock, customer returns |
+| **DISPATCH** | `dispatch` | `dispatch123` | Read stock, stock-out (dispatch) |
+
+> **Credential changes** need an admin: on the login screen open **Reset Credentials** and enter the admin username and password to authorise the change.
 
 ---
 
@@ -87,6 +91,16 @@ Captured from a fresh install (Phase 1, seeded data, signed in as `admin`).
 
 ### Prerequisites
 * **[Node.js 18+](https://nodejs.org/)** (includes npm)
+* **MySQL 8.0+** running locally (MariaDB 10.6+ also works)
+  * macOS: `brew install mysql && brew services start mysql`
+  * Windows: [MySQL Installer](https://dev.mysql.com/downloads/installer/)
+  * Linux: `sudo apt install mysql-server`
+
+### Database configuration (one time)
+```bash
+cp backend/.env.example backend/.env   # Windows: copy backend\.env.example backend\.env
+```
+Edit `backend/.env` with your MySQL user and password. The backend creates the `hubballi_wms` database, its tables and the seed data automatically on first start; you don't need to run any SQL by hand.
 
 ---
 
@@ -123,47 +137,63 @@ npm start
 | Application | Local URL | Description |
 |---|---|---|
 | **Frontend UI** | [http://localhost:3000](http://localhost:3000) | Vite + React Modern Clean Slate interface |
-| **Backend API** | [http://localhost:4000](http://localhost:4000) | Express REST API powered by WASM SQLite |
+| **Backend API** | [http://localhost:4000](http://localhost:4000) | Express REST API on MySQL |
 
 ---
 
 ## 🗄️ Database & SQL Scripts
 
-All schema definitions and seed data are stored in human-readable, ANSI-standard SQL files under [`database/`](./database):
+MySQL scripts under [`database/`](./database), following the approved Sprint 1 design (section 4.15, "ledger first"):
 
-* **[`database/schema.sql`](./database/schema.sql):** DDL scripts creating `users`, `categories`, and `products` tables with foreign keys and timestamp triggers.
-* **[`database/data.sql`](./database/data.sql):** Seed script pre-populating default users, 5 commodity categories, and 16 Hubballi APMC & Tarihal industrial commodities.
-* **Database File:** Persisted locally at `backend/data/warehouse.db`.
-* **Database Reset:** To wipe and re-seed the database at any time, delete `backend/data/warehouse.db` and restart the application.
+* **[`database/schema.sql`](./database/schema.sql):** `users`, `categories`, `products` (master data, **no quantity column**), `bins`, `batches`, `stock_ledger` (immutable, unique `idempotency_key`), `stock_balance` (per product + bin, `CHECK available_qty >= 0`), and the view `v_batch_stock`.
+* **[`database/data.sql`](./database/data.sql):** generated by `npm run seed:generate --prefix backend`: 6 users, 8 categories, 28 bins, 25 products, 26 batches. Opening stock is loaded as `STOCK_IN` ledger rows, and balances are derived from them.
+* **Connection settings:** `backend/.env` (`DB_HOST`, `DB_PORT`, `DB_USER`, `DB_PASSWORD`, `DB_NAME`, `JWT_SECRET`).
+* **Database reset:** `npm run db:reset --prefix backend` drops and rebuilds the database. Needed once if your database was created by the older schema (the backend refuses to start on it and says so).
 
 ---
 
 ## 📡 REST API Reference
 
-### 🔐 Authentication (`/api/auth`)
-| Method | Endpoint | Description | Request Payload |
-|---|---|---|---|
-| `POST` | `/api/auth/login` | Authenticate operator | `{ "username": "admin", "password": "admin123" }` |
-| `POST` | `/api/auth/reset` | Reset password/role/username | `{ "identifier": "admin", "newPassword": "...", "newRole": "ADMIN" }` |
-| `GET` | `/api/auth/users` | List registered operators | *None* |
+Base URL `http://localhost:4000/api`. Every endpoint except login and `/api/health` needs `Authorization: Bearer <token>`.
 
-### 📦 Products (`/api/products`)
-| Method | Endpoint | Description | Query Parameters |
+### E2 - Authentication (`/api/auth`)
+| Method | Endpoint | Who | Description |
 |---|---|---|---|
-| `GET` | `/api/products` | List all commodities | `?search=chilli&category_id=1` |
-| `GET` | `/api/products/stats` | High-density dashboard stats | *None* |
-| `GET` | `/api/products/:id` | Get commodity by ID | *None* |
-| `POST` | `/api/products` | Register new SKU | `{ "sku": "...", "name": "...", "price": 100, ... }` |
-| `PUT` | `/api/products/:id` | Update commodity details | `{ "quantity": 150, ... }` |
-| `DELETE`| `/api/products/:id` | De-register SKU | *None* |
+| `POST` | `/api/auth/login` | public | `{ username, password }` -> `200 { token, role, user_id, ... }`; `401` invalid |
+| `GET` | `/api/auth/me` | any role | Current user from the token |
+| `POST` | `/api/auth/reset` | ADMIN | `{ identifier, newUsername?, newPassword?, newRole? }` |
+| `GET` | `/api/auth/users` | ADMIN | Users and roles (no password fields) |
 
-### 🏷️ Categories (`/api/categories`)
-| Method | Endpoint | Description | Request Payload |
+### E2 - Stock transactions (`/api/transactions`) - the only way stock changes
+| Method | Endpoint | Who | Description |
 |---|---|---|---|
-| `GET` | `/api/categories` | List all categories with SKU counts | *None* |
-| `POST` | `/api/categories` | Create new commodity sector | `{ "name": "...", "description": "..." }` |
-| `PUT` | `/api/categories/:id` | Update category | `{ "name": "...", "description": "..." }` |
-| `DELETE`| `/api/categories/:id` | Remove category | *None* |
+| `POST` | `/api/transactions` | per type (below) | `{ type, product_id, bin_id, batch_id, quantity, to_bin_id?, reason?, reference_type?, reference_id?, idempotency_key }` -> `200 { ledger_id, new_balance, ... }`; `400` invalid; `403` role; `409` key already used (body has `original`); `422` insufficient stock / capacity / storage / expired |
+| `GET` | `/api/transactions` | ADMIN, MANAGER, RECEIVING, WAREHOUSE | Ledger rows; filters `product_id`, `bin_id`, `batch_id`, `type`, `limit` |
+| `GET` | `/api/transactions/:id` | same | One ledger row |
+
+Types: `STOCK_IN` (Admin, Manager, Receiving, Warehouse) · `STOCK_OUT` (Admin, Manager, Dispatch) · `ADJUSTMENT` signed, reason required (Admin, Manager, Warehouse) · `TRANSFER` two ledger legs (Admin, Manager, Warehouse) · `RETURN` (Admin, Manager, Receiving, Order).
+
+### E1 - Inventory (`/api/products`, `/api/categories`, `/api/bins`, `/api/batches`, `/api/stock`)
+Reads: any logged-in role. Writes: Admin, Manager, Warehouse (batches also Receiving).
+
+| Method | Endpoint | Description |
+|---|---|---|
+| `GET` | `/api/products` | List with derived stock; `?search=`, `?category_id=`, `?storage_type=`, `?expiry=SOON\|EXPIRED`, `?sku=` (hash-map lookup, returns one product) |
+| `GET` | `/api/products/sku/:sku` | Hash-map SKU lookup |
+| `GET` | `/api/products/stats` | Dashboard counts, low-stock and expiry alerts, bin utilisation |
+| `POST` / `PUT` / `DELETE` | `/api/products[/:id]` | Master data only; `quantity` is rejected (`400`); delete blocked if ledger history (`409`) |
+| `GET` / `POST` / `PUT` / `DELETE` | `/api/categories[/:id]` | Categories |
+| `GET` / `POST` / `PUT` / `DELETE` | `/api/bins[/:id]` | Bins (location, zone, storage type, capacity); `current_fill` is read-only |
+| `GET` / `POST` | `/api/batches` | Batches (`?product_id=`, `?include_empty=true`); created empty, stock enters via `STOCK_IN` |
+| `GET` | `/api/stock/availability?product_id=&bin_id=` | Balance + batches in FEFO order |
+| `GET` | `/api/stock/fefo?product_id=&quantity=` | FEFO pick plan (skips expired batches) |
+
+## 🧪 Automated Tests
+
+```bash
+npm test --prefix backend
+```
+31 engine-level tests (13 for E1, 18 for E2) run against a separate `<DB_NAME>_test` database that is rebuilt on every run, so your data is untouched. They cover normal, boundary and failure cases, RBAC, idempotency, concurrent dispatches, rollback and the ledger/balance invariant. Each test records what it observed in `backend/tests/results/*.json`.
 
 ---
 
@@ -185,12 +215,14 @@ mvp/
 │
 ├── backend/
 │   ├── server.js              # Express API server (port 4000)
-│   ├── db/init.js             # WASM SQLite engine reading schema.sql & data.sql
-│   ├── routes/
-│   │   ├── auth.js            # Login, credential reset, and user directory
-│   │   ├── products.js        # Product CRUD, live stats & sector breakdowns
-│   │   └── categories.js      # Category management
-│   └── data/warehouse.db      # SQLite persistent file (auto-generated)
+│   ├── .env.example           # MySQL connection settings (copy to .env)
+│   ├── db/init.js             # MySQL pool; creates DB, runs schema.sql & data.sql
+│   ├── core/                  # Engine registry + shared error handling
+│   ├── engines/
+│   │   ├── e1-inventory/      # E1: products, categories, bins, batches, SKU hash index, availability, FEFO
+│   │   └── e2-transaction/    # E2: bcrypt/JWT auth, RBAC, ledger transactions with row locks + idempotency
+│   ├── scripts/               # db-reset.js, generate-seed.js
+│   └── tests/                 # node:test suites (TC-E1-xx, TC-E2-xx) + results/
 │
 └── frontend/
     ├── vite.config.js         # Vite dev server + proxy configuration
@@ -215,9 +247,9 @@ mvp/
 
 ## 🛠️ Technical Details & Cross-Platform Guarantee
 
-1. **Why `sql.js` (WebAssembly SQLite)?**  
-   Standard `better-sqlite3` requires local C++ build tools (`node-gyp`, Python, Visual Studio C++ on Windows, Xcode on macOS). On Windows machines without C++ build environments, `npm install` frequently fails. `sql.js` compiles SQLite to pure WebAssembly, allowing it to execute inside pure Node.js with **zero native compilation steps**.
+1. **Why MySQL + `mysql2`?**  
+   MySQL is the database specified in the Team 8 design handbook, and InnoDB gives real transactions and row locks for stock movements. The `mysql2` driver is pure JavaScript, so `npm install` still needs no C++ build tools on any OS.
 2. **Why Native Batch & PowerShell Scripts?**  
    Windows Command Prompt cannot run bash `.sh` scripts. Providing both `run.bat` and `run.ps1` allows Windows operators to double-click to launch, while macOS and Linux users run `run.sh`.
 3. **No External Port Binding Conflicts:**  
-   The application runs on local port `3000` (Vite UI) and port `4000` (Express API) with automatic proxying to avoid CORS restrictions.
+   The application runs on local port `3000` (Vite UI) and port `4000` (Express API). The UI calls the API directly on port 4000 (CORS enabled); override with `VITE_API_URL`.

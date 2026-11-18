@@ -4,6 +4,8 @@ import Dashboard from './pages/Dashboard';
 import Inventory from './pages/Inventory';
 import Categories from './pages/Categories';
 import Login from './pages/Login';
+import Bins from './pages/Bins';
+import Ledger from './pages/Ledger';
 
 export default function App() {
   const [currentUser, setCurrentUser] = useState(() => {
@@ -28,6 +30,14 @@ export default function App() {
     setPage('dashboard');
   };
 
+  // Sessions from before token login (no token) or an expired token -> log in again
+  useEffect(() => {
+    if (currentUser && !currentUser.token) handleLogout();
+    const onExpired = () => handleLogout();
+    window.addEventListener('wms:session-expired', onExpired);
+    return () => window.removeEventListener('wms:session-expired', onExpired);
+  }, [currentUser]);
+
   if (!currentUser) {
     return <Login onLoginSuccess={handleLoginSuccess} />;
   }
@@ -37,10 +47,14 @@ export default function App() {
       case 'dashboard':
         return <Dashboard onNavigate={setPage} />;
       case 'categories':
-        return <Categories />;
+        return <Categories currentUser={currentUser} />;
+      case 'bins':
+        return <Bins currentUser={currentUser} />;
+      case 'ledger':
+        return <Ledger currentUser={currentUser} />;
       case 'inventory':
       default:
-        return <Inventory />;
+        return <Inventory currentUser={currentUser} />;
     }
   };
 

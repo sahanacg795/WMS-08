@@ -1,7 +1,7 @@
 {
   "name": "wms-mvp",
   "version": "1.0.0",
-  "description": "WMS MVP — Phase 1: Core Inventory Management for Hubballi Central Logistics",
+  "description": "Hubballi Grocery WMS - Node/Express + MySQL backend, React/Vite frontend",
   "private": true,
   "scripts": {
     "install:all": "npm install && npm install --prefix backend && npm install --prefix frontend",
