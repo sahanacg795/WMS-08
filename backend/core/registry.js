@@ -1,21 +1,25 @@
-// Engine registry: every engine exports { name, basePath, description, router, service }.
-// server.js mounts whatever is listed here, so adding an engine (e.g. the
-// Phase 2 Orders engine) is one require + one array entry.
+// Engine registry: each engine exports { id, name, description, routes, init? }.
+// server.js mounts every route listed here. Sprint 1 approved engines:
+//   E1 Inventory Management, E2 Transaction & Concurrency (implemented)
+//   E3 Order & Dispatch, E4 Audit & Reporting (Sprint 3 - add here when built)
 const engines = [
-  require('../engines/auth'),
-  require('../engines/catalog'),
-  require('../engines/inventory'),
+  require('../engines/e1-inventory'),
+  require('../engines/e2-transaction'),
 ];
 
 function mountEngines(app) {
   for (const engine of engines) {
-    app.use(engine.basePath, engine.router);
+    for (const [basePath, router] of engine.routes) app.use(basePath, router);
   }
   return engines;
 }
 
-function describeEngines() {
-  return engines.map(({ name, basePath, description }) => ({ name, basePath, description }));
+async function initEngines() {
+  for (const engine of engines) if (engine.init) await engine.init();
 }
 
-module.exports = { engines, mountEngines, describeEngines };
+function describeEngines() {
+  return engines.map(({ id, name, description, routes }) => ({ id, name, description, basePaths: routes.map(([p]) => p) }));
+}
+
+module.exports = { engines, mountEngines, initEngines, describeEngines };

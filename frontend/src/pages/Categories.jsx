@@ -7,8 +7,10 @@ import {
   EditIcon,
   TrashIcon
 } from '../components/Icons';
+import { can } from '../permissions';
 
-export default function Categories() {
+export default function Categories({ currentUser }) {
+  const canEdit = can(currentUser, 'master.write');
   const [categories, setCategories] = useState([]);
   const [loading, setLoading] = useState(true);
   const [modal, setModal] = useState(null);
@@ -109,10 +111,12 @@ export default function Categories() {
             Staples, dairy, produce, beverages and other grocery sections
           </p>
         </div>
-        <button className="btn-action primary" onClick={() => openModal('add')}>
-          <PlusIcon size={15} color="#ffffff" />
-          <span>Add Category</span>
-        </button>
+        {canEdit && (
+          <button className="btn-action primary" onClick={() => openModal('add')}>
+            <PlusIcon size={15} color="#ffffff" />
+            <span>Add Category</span>
+          </button>
+        )}
       </div>
 
       {/* ── Category Cards Grid ── */}
@@ -136,7 +140,7 @@ export default function Categories() {
                   </div>
                   <h4>{cat.name}</h4>
                 </div>
-                <div style={{ display: 'flex', gap: '4px' }}>
+                {canEdit && <div style={{ display: 'flex', gap: '4px' }}>
                   <button
                     className="btn-icon-sm"
                     title="Edit Category"
@@ -151,7 +155,7 @@ export default function Categories() {
                   >
                     <TrashIcon size={13} color="#dc2626" />
                   </button>
-                </div>
+                </div>}
               </div>
               <p className="cat-card-desc">
                 {cat.description || 'No description provided.'}

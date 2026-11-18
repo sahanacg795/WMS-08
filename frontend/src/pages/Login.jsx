@@ -2,11 +2,17 @@ import React, { useState } from 'react';
 import API from '../api/axios';
 import { BrandLogoSvg, ShieldCheckIcon, CheckIcon } from '../components/Icons';
 
+// Demo accounts for the six Sprint 1 roles (seed: <username> / <username>123)
 const DEMO_ACCOUNTS = [
-  { username: 'admin',   password: 'admin123',   role: 'ADMIN',   label: 'Admin',   desc: 'Full System Access', icon: '👑' },
-  { username: 'manager', password: 'manager123', role: 'MANAGER', label: 'Manager', desc: 'Warehouse & Inventory', icon: '🏢' },
-  { username: 'staff',   password: 'staff123',   role: 'STAFF',   label: 'Staff',   desc: 'Floor Operations & Dispatches', icon: '👷' },
+  { username: 'admin',     password: 'admin123',     role: 'ADMIN',     label: 'Admin',           desc: 'Users and settings' },
+  { username: 'manager',   password: 'manager123',   role: 'MANAGER',   label: 'Manager',         desc: 'All operations and reports' },
+  { username: 'receiving', password: 'receiving123', role: 'RECEIVING', label: 'Receiving Staff', desc: 'Goods-in, batches, stock-in' },
+  { username: 'warehouse', password: 'warehouse123', role: 'WAREHOUSE', label: 'Warehouse Staff', desc: 'Bins, adjustments, transfers' },
+  { username: 'order',     password: 'order123',     role: 'ORDER',     label: 'Order Staff',     desc: 'Customer orders, returns' },
+  { username: 'dispatch',  password: 'dispatch123',  role: 'DISPATCH',  label: 'Dispatch Staff',  desc: 'Pick, pack and stock-out' },
 ];
+
+const ROLE_OPTIONS = ['ADMIN', 'MANAGER', 'RECEIVING', 'WAREHOUSE', 'ORDER', 'DISPATCH'];
 
 // Distinguish "server down / unreachable" from "wrong password"
 const describeLoginError = (err, fallback) => {
@@ -28,10 +34,12 @@ export default function Login({ onLoginSuccess }) {
   const [loginLoading, setLoginLoading] = useState(false);
 
   // Reset Credentials state
-  const [resetIdentifier, setResetIdentifier] = useState('admin');
+  const [resetIdentifier, setResetIdentifier] = useState('');
+  const [adminUser, setAdminUser] = useState('');
+  const [adminPass, setAdminPass] = useState('');
   const [resetUsername, setResetUsername] = useState('');
   const [resetPassword, setResetPassword] = useState('');
-  const [resetRole, setResetRole] = useState('ADMIN');
+  const [resetRole, setResetRole] = useState('');
   const [resetMsg, setResetMsg] = useState({ text: '', type: '' });
   const [resetLoading, setResetLoading] = useState(false);
 
@@ -74,8 +82,12 @@ export default function Login({ onLoginSuccess }) {
       setResetMsg({ text: 'Please specify the current username or email.', type: 'error' });
       return;
     }
-    if (!resetPassword.trim() && !resetUsername.trim()) {
-      setResetMsg({ text: 'Please provide a new password or username to update.', type: 'error' });
+    if (!resetPassword.trim() && !resetUsername.trim() && !resetRole) {
+      setResetMsg({ text: 'Provide a new password, username or role to update.', type: 'error' });
+      return;
+    }
+    if (!adminUser.trim() || !adminPass) {
+      setResetMsg({ text: 'An admin must authorise this change: enter the admin username and password.', type: 'error' });
       return;
     }
 
@@ -83,12 +95,18 @@ export default function Login({ onLoginSuccess }) {
     setResetMsg({ text: '', type: '' });
 
     try {
+      // E2 only lets an ADMIN change credentials: sign in as the admin first
+      const admin = await API.post('/auth/login', { username: adminUser, password: adminPass });
+      if (admin.data.role !== 'ADMIN') {
+        throw { response: { data: { error: 'Only an ADMIN account can authorise credential changes.' } } };
+      }
       const res = await API.post('/auth/reset', {
         identifier: resetIdentifier,
         newUsername: resetUsername || undefined,
         newPassword: resetPassword || undefined,
-        newRole: resetRole,
-      });
+        newRole: resetRole || undefined,
+      }, { headers: { Authorization: `Bearer ${admin.data.token}` } });
+      setAdminPass('');
 
       setResetMsg({
         text: `Account updated! New login: "${res.data.user.username}" with role [${res.data.user.role}].`,
@@ -309,7 +327,10 @@ export default function Login({ onLoginSuccess }) {
                     onMouseLeave={(e) => { e.currentTarget.style.borderColor = '#e2e8f0'; e.currentTarget.style.background = '#f8fafc'; }}
                   >
                     <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                      <span>{acc.icon}</span>
+                      <span style={{
+                        width: '24px', height: '24px', borderRadius: '6px', background: '#eff6ff', color: '#1d4ed8',
+                        fontSize: '0.66rem', fontWeight: 800, display: 'inline-flex', alignItems: 'center', justifyContent: 'center'
+                      }}>{acc.label.slice(0, 2).toUpperCase()}</span>
                       <div>
                         <span style={{ fontSize: '0.78rem', fontWeight: 700, color: '#0f172a' }}>{acc.label}</span>
                         <span style={{ fontSize: '0.68rem', color: '#64748b', marginLeft: '6px' }}>({acc.username} / {acc.password})</span>
@@ -333,7 +354,7 @@ export default function Login({ onLoginSuccess }) {
                 Reset Operator Credentials
               </h3>
               <p style={{ fontSize: '0.72rem', color: '#64748b', marginTop: '2px' }}>
-                Update your login password, modify role privileges, or change username.
+                Admin-authorised: change an account's password, role or username.
               </p>
             </div>
 
@@ -354,6 +375,18 @@ export default function Login({ onLoginSuccess }) {
             )}
 
             <form onSubmit={handleResetSubmit}>
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px', marginBottom: '12px', padding: '10px', background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: '8px' }}>
+                <div>
+                  <label style={{ display: 'block', fontSize: '0.66rem', fontWeight: 700, color: '#334155', textTransform: 'uppercase', marginBottom: '4px' }}>Admin username *</label>
+                  <input type="text" value={adminUser} onChange={(e) => setAdminUser(e.target.value)} placeholder="admin"
+                    style={{ width: '100%', padding: '7px 10px', borderRadius: '6px', border: '1.5px solid #cbd5e1', fontSize: '0.8rem' }} />
+                </div>
+                <div>
+                  <label style={{ display: 'block', fontSize: '0.66rem', fontWeight: 700, color: '#334155', textTransform: 'uppercase', marginBottom: '4px' }}>Admin password *</label>
+                  <input type="password" value={adminPass} onChange={(e) => setAdminPass(e.target.value)}
+                    style={{ width: '100%', padding: '7px 10px', borderRadius: '6px', border: '1.5px solid #cbd5e1', fontSize: '0.8rem' }} />
+                </div>
+              </div>
               <div style={{ marginBottom: '12px' }}>
                 <label style={{ display: 'block', fontSize: '0.7rem', fontWeight: 700, color: '#334155', textTransform: 'uppercase', marginBottom: '4px' }}>
                   Target Account (Current Username or Email) *
@@ -362,7 +395,7 @@ export default function Login({ onLoginSuccess }) {
                   type="text"
                   value={resetIdentifier}
                   onChange={(e) => setResetIdentifier(e.target.value)}
-                  placeholder="e.g. admin or staff"
+                  placeholder="e.g. dispatch or order@hubballiwms.in"
                   style={{
                     width: '100%',
                     padding: '8px 12px',
@@ -409,18 +442,17 @@ export default function Login({ onLoginSuccess }) {
                     cursor: 'pointer'
                   }}
                 >
-                  <option value="ADMIN">ADMIN (System Administrator)</option>
-                  <option value="MANAGER">MANAGER (Warehouse Operations)</option>
-                  <option value="STAFF">STAFF (Floor Operations)</option>
+                  <option value="">Keep current role</option>
+                  {ROLE_OPTIONS.map((r) => <option key={r} value={r}>{r}</option>)}
                 </select>
               </div>
 
               <div style={{ marginBottom: '18px' }}>
                 <label style={{ display: 'block', fontSize: '0.7rem', fontWeight: 700, color: '#334155', textTransform: 'uppercase', marginBottom: '4px' }}>
-                  New Password *
+                  New Password (optional, min 6 characters)
                 </label>
                 <input
-                  type="text"
+                  type="password"
                   value={resetPassword}
                   onChange={(e) => setResetPassword(e.target.value)}
                   placeholder="Enter new password (e.g. mynewpass123)"

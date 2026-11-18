@@ -2,5 +2,6 @@ node_modules/
 dist/
 .DS_Store
 *.log
-backend/data/warehouse.db
+backend/data/
 AGENTS.md
+backend/.env
