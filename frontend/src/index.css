@@ -1206,3 +1206,45 @@ code, .font-mono {
     grid-template-columns: 1fr;
   }
 }
+
+/* ── Forms: inline error + segmented toggle (stock movement dialog) ── */
+.form-error-pro {
+  background: var(--danger-bg);
+  border: 1px solid var(--danger-border);
+  color: var(--danger);
+  padding: 10px 14px;
+  border-radius: var(--radius-sm);
+  font-size: 0.8rem;
+  font-weight: 600;
+  margin-bottom: 16px;
+}
+
+.segmented-pro {
+  display: inline-flex;
+  border: 1.5px solid var(--border-light);
+  border-radius: var(--radius-sm);
+  overflow: hidden;
+  margin-bottom: 14px;
+}
+
+.segmented-pro button {
+  background: #ffffff;
+  border: none;
+  padding: 7px 14px;
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--text-secondary);
+  cursor: pointer;
+}
+
+.segmented-pro button + button { border-left: 1.5px solid var(--border-light); }
+.segmented-pro button.active { background: var(--brand-blue-subtle); color: var(--brand-blue); }
+.segmented-pro button:disabled { opacity: 0.5; cursor: not-allowed; }
+
+/* ── Simple data table for Bins / Ledger pages ── */
+.util-bar { height: 7px; background: #f1f5f9; border-radius: 4px; overflow: hidden; min-width: 90px; }
+.util-bar > span { display: block; height: 100%; border-radius: 4px; background: var(--success); }
+.util-bar > span.amber { background: var(--warning); }
+.util-bar > span.red { background: var(--danger); }
+.qty-pos { color: var(--success); font-weight: 700; }
+.qty-neg { color: var(--danger); font-weight: 700; }

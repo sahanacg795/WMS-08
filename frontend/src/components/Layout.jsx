@@ -7,26 +7,34 @@ import {
   CategoryIcon,
   OrdersIcon,
   AnalyticsIcon,
-  LocationPinIcon
+  LocationPinIcon,
+  BinIcon,
+  LedgerIcon
 } from './Icons';
+import { can } from '../permissions';
 
 const navItems = [
   { key: 'dashboard',  Icon: DashboardIcon, label: 'Operations Dashboard', active: true, badge: 'Live' },
   { key: 'inventory',  Icon: InventoryIcon, label: 'Inventory Master',     active: true, countKey: 'products' },
   { key: 'categories', Icon: CategoryIcon,  label: 'Categories',           active: true, countKey: 'categories' },
+  { key: 'bins',       Icon: BinIcon,       label: 'Bins & Batches',       active: true, countKey: 'bins' },
+  { key: 'ledger',     Icon: LedgerIcon,    label: 'Stock Ledger',         active: true, permission: 'ledger.read' },
   { key: 'orders',     Icon: OrdersIcon,    label: 'Dispatch & Orders',     active: false, badge: 'Phase 2' },
   { key: 'reports',    Icon: AnalyticsIcon, label: 'Logistics Analytics',   active: false, badge: 'Phase 3' },
 ];
 
 const roleColors = {
-  ADMIN:   { bg: '#eff6ff', border: '#bfdbfe', text: '#1d4ed8' },
-  MANAGER: { bg: '#ecfdf5', border: '#a7f3d0', text: '#047857' },
-  STAFF:   { bg: '#fefce8', border: '#fef08a', text: '#854d0e' },
+  ADMIN:     { bg: '#eff6ff', border: '#bfdbfe', text: '#1d4ed8' },
+  MANAGER:   { bg: '#ecfdf5', border: '#a7f3d0', text: '#047857' },
+  RECEIVING: { bg: '#f5f3ff', border: '#ddd6fe', text: '#6d28d9' },
+  WAREHOUSE: { bg: '#fefce8', border: '#fef08a', text: '#854d0e' },
+  ORDER:     { bg: '#fdf2f8', border: '#fbcfe8', text: '#be185d' },
+  DISPATCH:  { bg: '#fff7ed', border: '#fed7aa', text: '#c2410c' },
 };
 
 export default function Layout({ activePage, onNavigate, currentUser, onLogout, children }) {
-  const userRole = currentUser?.role || 'STAFF';
-  const roleStyle = roleColors[userRole] || roleColors.STAFF;
+  const userRole = currentUser?.role || 'WAREHOUSE';
+  const roleStyle = roleColors[userRole] || roleColors.WAREHOUSE;
   const initials = currentUser?.fullName
     ? currentUser.fullName.split(' ').map(n => n[0]).join('').slice(0, 2).toUpperCase()
     : (currentUser?.username?.slice(0, 2).toUpperCase() || 'OP');
@@ -34,8 +42,8 @@ export default function Layout({ activePage, onNavigate, currentUser, onLogout, 
   // Live sidebar counts (refreshed whenever the page changes)
   const [counts, setCounts] = useState({});
   useEffect(() => {
-    Promise.all([API.get('/products/stats'), API.get('/categories')])
-      .then(([stats, cats]) => setCounts({ products: stats.data.totalProducts, categories: cats.data.length }))
+    Promise.all([API.get('/products/stats'), API.get('/categories'), API.get('/bins')])
+      .then(([stats, cats, bins]) => setCounts({ products: stats.data.totalProducts, categories: cats.data.length, bins: bins.data.length }))
       .catch(() => {});
   }, [activePage]);
 
@@ -56,7 +64,7 @@ export default function Layout({ activePage, onNavigate, currentUser, onLogout, 
         <div className="sidebar-section-title">Warehouse Modules</div>
 
         <nav className="sidebar-nav">
-          {navItems.map((item) => {
+          {navItems.filter((item) => !item.permission || can(currentUser, item.permission)).map((item) => {
             const ItemIcon = item.Icon;
             return (
               <button
