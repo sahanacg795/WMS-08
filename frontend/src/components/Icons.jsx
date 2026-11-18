@@ -190,3 +190,30 @@ export function ClockIcon({ size = 18, color = 'currentColor' }) {
     </svg>
   );
 }
+
+export function BinIcon({ size = 18, color = 'currentColor' }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      <rect x="3" y="3" width="18" height="7" rx="1" />
+      <rect x="3" y="14" width="18" height="7" rx="1" />
+      <path d="M8 6.5h2M8 17.5h2" />
+    </svg>
+  );
+}
+
+export function LedgerIcon({ size = 18, color = 'currentColor' }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M4 4h12a4 4 0 0 1 4 4v12H8a4 4 0 0 1-4-4z" />
+      <path d="M8 9h8M8 13h8M8 17h5" />
+    </svg>
+  );
+}
+
+export function TransferIcon({ size = 14, color = 'currentColor' }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M7 7h13l-4-4M17 17H4l4 4" />
+    </svg>
+  );
+}

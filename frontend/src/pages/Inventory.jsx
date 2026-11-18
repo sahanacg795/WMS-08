@@ -1,6 +1,8 @@
 import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import API from '../api/axios';
 import ProductModal from '../components/ProductModal';
+import StockMovementModal from '../components/StockMovementModal';
+import { can, canMoveStock } from '../permissions';
 import ConfirmDialog from '../components/ConfirmDialog';
 import {
   InventoryIcon,
@@ -13,7 +15,8 @@ import {
   CheckIcon,
   EditIcon,
   TrashIcon,
-  LocationPinIcon
+  LocationPinIcon,
+  TransferIcon
 } from '../components/Icons';
 
 const EXPIRY_ALERT_DAYS = 7;
@@ -35,7 +38,9 @@ const formatINR = (val) =>
     maximumFractionDigits: 0,
   }).format(val || 0);
 
-export default function Inventory() {
+export default function Inventory({ currentUser }) {
+  const canEditMaster = can(currentUser, 'master.write');
+  const canMove = canMoveStock(currentUser);
   const [products, setProducts] = useState([]);
   const [categories, setCategories] = useState([]);
   const [stats, setStats] = useState(null);
@@ -51,6 +56,7 @@ export default function Inventory() {
   // Modals & Feedback
   const [modal, setModal] = useState(null);
   const [deleteTarget, setDeleteTarget] = useState(null);
+  const [stockTarget, setStockTarget] = useState(null);
   const [toast, setToast] = useState(null);
   const [copiedSku, setCopiedSku] = useState(null);
 
@@ -175,16 +181,13 @@ export default function Inventory() {
     }
   };
 
-  // Goes through the inventory engine's stock endpoint, which blocks
-  // negative stock and dispatching expired batches.
-  const adjustStock = async (product, delta) => {
-    try {
-      const { data } = await API.post(`/products/${product.id}/stock`, { delta });
-      setProducts((prev) => prev.map((p) => (p.id === product.id ? data : p)));
-      showToast(`Stock updated: ${product.name} = ${data.quantity} ${data.unit}`);
-    } catch (err) {
-      showToast(err.response?.data?.error || 'Stock adjustment failed', 'error');
-    }
+  // Result of an E2 transaction recorded from the stock movement dialog
+  const handleStockDone = (result) => {
+    const product = stockTarget;
+    setStockTarget(null);
+    const where = result.type === 'TRANSFER' ? 'transferred' : `ledger #${result.ledger_id}`;
+    showToast(`${product.name}: ${result.type.replace('_', ' ').toLowerCase()} recorded (${where})`);
+    fetchData();
   };
 
   if (loading) {
@@ -325,12 +328,14 @@ export default function Inventory() {
         </div>
 
         {/* Action Button */}
-        <div>
-          <button className="btn-action primary" onClick={() => setModal('add')}>
-            <PlusIcon size={15} color="#ffffff" />
-            <span>Register SKU</span>
-          </button>
-        </div>
+        {canEditMaster && (
+          <div>
+            <button className="btn-action primary" onClick={() => setModal('add')}>
+              <PlusIcon size={15} color="#ffffff" />
+              <span>Register SKU</span>
+            </button>
+          </div>
+        )}
       </section>
 
       {/* ── High-Density Logistics Table ── */}
@@ -356,7 +361,7 @@ export default function Inventory() {
                   Stock Level {sortBy === 'quantity' ? (sortOrder === 'asc' ? '↑' : '↓') : ''}
                 </th>
                 <th className="sortable" onClick={() => handleSort('expiry_date')}>
-                  Expiry / Batch {sortBy === 'expiry_date' ? (sortOrder === 'asc' ? '↑' : '↓') : ''}
+                  Next Expiry / Batch {sortBy === 'expiry_date' ? (sortOrder === 'asc' ? '↑' : '↓') : ''}
                 </th>
                 <th>Status</th>
                 <th style={{ textAlign: 'right' }}>Actions</th>
@@ -428,7 +433,7 @@ export default function Inventory() {
                       <td>
                         <span className="wh-location-tag">
                           <LocationPinIcon size={13} color="#64748b" />
-                          <span>{p.location || 'Unassigned'}</span>
+                          <span>{p.location || 'No stock'}</span>
                         </span>
                         <div style={{ fontSize: '0.66rem', color: '#64748b', marginTop: '3px' }}>
                           {STORAGE_LABEL[p.storage_type] || p.storage_type}{p.is_perishable ? ' · Perishable' : ''}
@@ -492,35 +497,33 @@ export default function Inventory() {
                       {/* Inline Actions */}
                       <td style={{ textAlign: 'right' }}>
                         <div className="row-actions">
-                          <button
-                            className="btn-icon-sm"
-                            title="Quick Deduct (-10 units)"
-                            onClick={() => adjustStock(p, -10)}
-                            disabled={p.quantity === 0 || isExpired}
-                          >
-                            -10
-                          </button>
-                          <button
-                            className="btn-icon-sm"
-                            title="Quick Receive (+10 units)"
-                            onClick={() => adjustStock(p, +10)}
-                          >
-                            +10
-                          </button>
-                          <button
-                            className="btn-icon-sm"
-                            title="Edit Item Details"
-                            onClick={() => setModal(p)}
-                          >
-                            <EditIcon size={13} color="#475569" />
-                          </button>
-                          <button
-                            className="btn-icon-sm delete"
-                            title="Delete SKU"
-                            onClick={() => setDeleteTarget(p)}
-                          >
-                            <TrashIcon size={13} color="#dc2626" />
-                          </button>
+                          {canMove && (
+                            <button
+                              className="btn-icon-sm"
+                              title="Move stock (receive, dispatch, adjust, transfer)"
+                              onClick={() => setStockTarget(p)}
+                            >
+                              <TransferIcon size={13} color="#2563eb" />
+                            </button>
+                          )}
+                          {canEditMaster && (
+                            <button
+                              className="btn-icon-sm"
+                              title="Edit Item Details"
+                              onClick={() => setModal(p)}
+                            >
+                              <EditIcon size={13} color="#475569" />
+                            </button>
+                          )}
+                          {canEditMaster && (
+                            <button
+                              className="btn-icon-sm delete"
+                              title="Delete SKU"
+                              onClick={() => setDeleteTarget(p)}
+                            >
+                              <TrashIcon size={13} color="#dc2626" />
+                            </button>
+                          )}
                         </div>
                       </td>
                     </tr>
@@ -539,6 +542,16 @@ export default function Inventory() {
           categories={categories}
           onSave={handleSaveProduct}
           onClose={() => setModal(null)}
+        />
+      )}
+
+      {/* ── Stock movement (E2 transaction) ── */}
+      {stockTarget && (
+        <StockMovementModal
+          product={stockTarget}
+          currentUser={currentUser}
+          onDone={handleStockDone}
+          onClose={() => setStockTarget(null)}
         />
       )}
 

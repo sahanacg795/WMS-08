@@ -1,0 +1,142 @@
+[
+  {
+    "id": "TC-E1-01",
+    "input": "POST /api/products sku=gro-dai-010",
+    "status": 201,
+    "sku": "GRO-DAI-010",
+    "quantity": 0,
+    "at": "2026-11-18T11:23:50.947Z"
+  },
+  {
+    "id": "TC-E1-02",
+    "badSku": [
+      400,
+      "SKU must be 3-50 characters: letters, digits and hyphens (e.g. GRO-DAI-006)"
+    ],
+    "zeroReorder": [
+      400,
+      "Reorder level must be a positive whole number"
+    ],
+    "badUnit": 400,
+    "at": "2026-11-18T11:23:50.954Z"
+  },
+  {
+    "id": "TC-E1-03",
+    "input": "PUT /api/products/1 {quantity: 9999}",
+    "status": 400,
+    "error": "\"quantity\" cannot be set on a product. Stock changes only through E2: POST /api/transactions",
+    "quantityBefore": 140,
+    "quantityAfter": 140,
+    "at": "2026-11-18T11:23:50.965Z"
+  },
+  {
+    "id": "TC-E1-04",
+    "status": 409,
+    "error": "SKU \"GRO-STA-001\" already exists",
+    "at": "2026-11-18T11:23:50.967Z"
+  },
+  {
+    "id": "TC-E1-05",
+    "hit": [
+      200,
+      "Sona Masoori Rice"
+    ],
+    "miss": 404,
+    "afterRename": {
+      "old": 404,
+      "new": 200
+    },
+    "at": "2026-11-18T11:23:50.983Z"
+  },
+  {
+    "id": "TC-E1-06",
+    "input": "GET /api/stock/availability?product_id=12",
+    "available_qty": 700,
+    "batches": [
+      "B-MLK-1116A:300",
+      "B-MLK-1117B:400"
+    ],
+    "at": "2026-11-18T11:23:50.989Z"
+  },
+  {
+    "id": "TC-E1-07",
+    "input": "FEFO 350 x Toned Milk",
+    "picks": [
+      "B-MLK-1116A:300",
+      "B-MLK-1117B:50"
+    ],
+    "shortfall": 0,
+    "at": "2026-11-18T11:23:50.995Z"
+  },
+  {
+    "id": "TC-E1-08",
+    "input": "FEFO 100 x Curd (150 expired + 80 fresh)",
+    "picks": [
+      "B-CRD-1118:80"
+    ],
+    "shortfall": 20,
+    "skipped": [
+      "B-CRD-1115"
+    ],
+    "at": "2026-11-18T11:23:51.000Z"
+  },
+  {
+    "id": "TC-E1-09",
+    "create": [
+      201,
+      "COLD-R9"
+    ],
+    "shrinkBelowFill": [
+      422,
+      "Capacity 10 is below the current fill of 700"
+    ],
+    "deleteUsed": 409,
+    "setFill": 400,
+    "at": "2026-11-18T11:23:51.009Z"
+  },
+  {
+    "id": "TC-E1-10",
+    "noExpiry": 400,
+    "wrongStorage": [
+      422,
+      "GRO-DAI-003 needs CHILLED storage; bin DRY-A-05 is AMBIENT"
+    ],
+    "created": [
+      201,
+      0
+    ],
+    "duplicate": 409,
+    "at": "2026-11-18T11:23:51.022Z"
+  },
+  {
+    "id": "TC-E1-11",
+    "status": 409,
+    "error": "GRO-STA-001 has 1 ledger entries and cannot be deleted (the stock history is kept)",
+    "at": "2026-11-18T11:23:51.026Z"
+  },
+  {
+    "id": "TC-E1-12",
+    "lowStock": 3,
+    "outOfStock": 2,
+    "expiredBatches": 1,
+    "expiringSoon": 6,
+    "lowStockList": [
+      "GRO-DAI-011",
+      "GRO-PUL-002",
+      "GRO-DAI-004",
+      "GRO-STA-003",
+      "GRO-FNV-002"
+    ],
+    "at": "2026-11-18T11:23:51.071Z"
+  },
+  {
+    "id": "TC-E1-13",
+    "noToken": 401,
+    "dispatchRead": 200,
+    "dispatchWrite": [
+      403,
+      "Role DISPATCH is not allowed to perform this action (master.write)"
+    ],
+    "at": "2026-11-18T11:23:51.149Z"
+  }
+]

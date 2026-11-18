@@ -4,11 +4,17 @@
   "private": true,
   "scripts": {
     "dev": "node server.js",
-    "start": "node server.js"
+    "start": "node server.js",
+    "test": "node --test --test-concurrency=1 \"tests/*.test.js\"",
+    "db:reset": "node scripts/db-reset.js",
+    "seed:generate": "node scripts/generate-seed.js"
   },
   "dependencies": {
+    "bcryptjs": "^2.4.3",
     "cors": "^2.8.5",
+    "dotenv": "^16.6.1",
     "express": "^4.21.0",
-    "sql.js": "^1.11.0"
+    "jsonwebtoken": "^9.0.3",
+    "mysql2": "^3.24.6"
   }
 }

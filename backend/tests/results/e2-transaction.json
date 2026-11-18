@@ -1,0 +1,229 @@
+[
+  {
+    "id": "TC-E2-01",
+    "valid": [
+      200,
+      "WAREHOUSE",
+      "string"
+    ],
+    "wrongPassword": [
+      401,
+      "Invalid username/email or password"
+    ],
+    "noToken": 401,
+    "invalidToken": 401,
+    "at": "2026-11-18T11:23:52.037Z"
+  },
+  {
+    "id": "TC-E2-02",
+    "hashPrefix": "$2a$",
+    "usersEndpointFields": [
+      "id",
+      "user_id",
+      "username",
+      "email",
+      "role",
+      "fullName",
+      "is_active",
+      "created_at"
+    ],
+    "at": "2026-11-18T11:23:52.041Z"
+  },
+  {
+    "id": "TC-E2-03",
+    "orderStaffStockOut": [
+      403,
+      "Role ORDER is not allowed to perform STOCK_OUT"
+    ],
+    "managerListUsers": 403,
+    "receivingResetsRole": 403,
+    "at": "2026-11-18T11:23:52.045Z"
+  },
+  {
+    "id": "TC-E2-04",
+    "input": "stock-in 20 x Rice -> DRY-A-01",
+    "status": 200,
+    "response": {
+      "ledger_id": 27,
+      "type": "STOCK_IN",
+      "product_id": 1,
+      "bin_id": 1,
+      "batch_id": 1,
+      "quantity": 20,
+      "new_balance": 160,
+      "idempotency_key": "in-10878-2",
+      "committed_at": "2026-11-18 16:53:52"
+    },
+    "balance": [
+      140,
+      160
+    ],
+    "binFill": [
+      140,
+      160
+    ],
+    "at": "2026-11-18T11:23:52.060Z"
+  },
+  {
+    "id": "TC-E2-05",
+    "status": 200,
+    "ledgerQuantity": -15,
+    "balance": [
+      160,
+      145
+    ],
+    "at": "2026-11-18T11:23:52.068Z"
+  },
+  {
+    "id": "TC-E2-06",
+    "status": 422,
+    "error": "Insufficient stock: batch B-RICE-1102 in bin DRY-A-01 has 145, requested 99999",
+    "ledgerRows": [
+      28,
+      28
+    ],
+    "balance": [
+      145,
+      145
+    ],
+    "at": "2026-11-18T11:23:52.077Z"
+  },
+  {
+    "id": "TC-E2-07",
+    "first": [
+      200,
+      29,
+      150
+    ],
+    "replay": [
+      409,
+      29
+    ],
+    "balanceNow": 150,
+    "at": "2026-11-18T11:23:52.092Z"
+  },
+  {
+    "id": "TC-E2-08",
+    "input": "10 parallel STOCK_OUT x3, start 12",
+    "status200": 4,
+    "status422": 6,
+    "balance": [
+      12,
+      0
+    ],
+    "at": "2026-11-18T11:23:52.131Z"
+  },
+  {
+    "id": "TC-E2-09",
+    "codes": [
+      200,
+      409,
+      409,
+      409,
+      409
+    ],
+    "balance": [
+      40,
+      42
+    ],
+    "at": "2026-11-18T11:23:52.155Z"
+  },
+  {
+    "id": "TC-E2-10",
+    "status": 200,
+    "from": {
+      "bin_id": 1,
+      "new_balance": 140
+    },
+    "to": {
+      "bin_id": 5,
+      "new_balance": 10
+    },
+    "legs": [
+      "TRANSFER_OUT:-10",
+      "TRANSFER_IN:10"
+    ],
+    "at": "2026-11-18T11:23:52.166Z"
+  },
+  {
+    "id": "TC-E2-11",
+    "status": 422,
+    "error": "GRO-DAI-003 needs CHILLED storage; bin DRY-A-05 is AMBIENT",
+    "ledgerRowsUnchanged": true,
+    "at": "2026-11-18T11:23:52.171Z"
+  },
+  {
+    "id": "TC-E2-12",
+    "status": 422,
+    "error": "Bin DRY-A-01 capacity exceeded: 140/500 used, 1000 more requested",
+    "at": "2026-11-18T11:23:52.174Z"
+  },
+  {
+    "id": "TC-E2-13",
+    "noReason": 400,
+    "belowZero": [
+      422,
+      "Insufficient stock: batch B-PNR-1114 in bin COLD-R3 has 42, requested 9999"
+    ],
+    "valid": [
+      200,
+      -2
+    ],
+    "at": "2026-11-18T11:23:52.183Z"
+  },
+  {
+    "id": "TC-E2-14",
+    "dispatchExpired": [
+      422,
+      "Cannot dispatch batch B-CRD-1115: expired on 2026-11-17"
+    ],
+    "writeOff": [
+      200,
+      80
+    ],
+    "at": "2026-11-18T11:23:52.192Z"
+  },
+  {
+    "id": "TC-E2-15",
+    "badJson": 400,
+    "unknownType": 400,
+    "missingKey": 400,
+    "negativeStockIn": 400,
+    "foreignBatch": [
+      400,
+      "Batch 16 does not belong to product GRO-STA-001"
+    ],
+    "at": "2026-11-18T11:23:52.198Z"
+  },
+  {
+    "id": "TC-E2-16",
+    "error": "Simulated crash mid-transaction",
+    "ledgerRows": [
+      38,
+      38
+    ],
+    "source": [
+      140,
+      140
+    ],
+    "destination": [
+      10,
+      10
+    ],
+    "at": "2026-11-18T11:23:52.211Z"
+  },
+  {
+    "id": "TC-E2-17",
+    "ledgerRows": 38,
+    "mismatchedBalances": 0,
+    "mismatchedBins": 0,
+    "at": "2026-11-18T11:23:52.216Z"
+  },
+  {
+    "id": "TC-E2-18",
+    "reset": 200,
+    "oldPassword": 401,
+    "newPassword": 200,
+    "at": "2026-11-18T11:23:52.433Z"
+  }
+]
