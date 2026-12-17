@@ -1,0 +1,91 @@
+[
+  {
+    "id": "TC-E1-14",
+    "create": [
+      201,
+      "DRAFT",
+      1
+    ],
+    "invalid": [
+      400,
+      400,
+      400,
+      400
+    ],
+    "at": "2026-12-17T17:45:29.813Z"
+  },
+  {
+    "id": "TC-E1-15",
+    "asnOnDraft": 409,
+    "send": [
+      200,
+      "SENT",
+      409
+    ],
+    "grnBeforeArrival": 409,
+    "at": "2026-12-17T17:45:29.839Z"
+  },
+  {
+    "id": "TC-E1-16",
+    "grn": [
+      201,
+      "ACCEPT",
+      "RECEIVED"
+    ],
+    "ledger": [
+      "STOCK_IN:50",
+      "STOCK_IN:30"
+    ],
+    "tea": [
+      130,
+      180
+    ],
+    "peas": [
+      110,
+      140
+    ],
+    "closed": "CLOSED",
+    "at": "2026-12-17T17:45:29.893Z"
+  },
+  {
+    "id": "TC-E1-17",
+    "first": [
+      201,
+      "PARTIAL",
+      "PARTIALLY_RECEIVED"
+    ],
+    "alert": [
+      "DISCREPANCY",
+      "OPEN"
+    ],
+    "second": [
+      201,
+      "RECEIVED"
+    ],
+    "at": "2026-12-17T17:45:29.952Z"
+  },
+  {
+    "id": "TC-E1-18",
+    "status": 422,
+    "error": "Over-receipt on GRO-STA-001: ordered 10, already received 0, accepting 11",
+    "batchCreated": 0,
+    "ledgerUnchanged": true,
+    "asn": "ARRIVED",
+    "at": "2026-12-17T17:45:29.972Z"
+  },
+  {
+    "id": "TC-E1-19",
+    "status": 422,
+    "error": "GRO-DAI-003 needs CHILLED storage; bin DRY-A-05 is AMBIENT",
+    "ledgerUnchanged": true,
+    "at": "2026-12-17T17:45:29.992Z"
+  },
+  {
+    "id": "TC-E1-20",
+    "dispatchCreatesPO": [
+      403,
+      "Role DISPATCH is not allowed to perform this action (receiving.write)"
+    ],
+    "at": "2026-12-17T17:45:29.994Z"
+  }
+]

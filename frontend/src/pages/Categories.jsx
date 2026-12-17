@@ -5,7 +5,9 @@ import {
   CategoryIcon,
   PlusIcon,
   EditIcon,
-  TrashIcon
+  TrashIcon,
+  AlertTriangleIcon,
+  CheckIcon
 } from '../components/Icons';
 import { can } from '../permissions';
 
@@ -96,7 +98,7 @@ export default function Categories({ currentUser }) {
 
   return (
     <div>
-      {/* ── Page Command Bar ── */}
+      {/* Page Command Bar */}
       <div style={{
         display: 'flex',
         alignItems: 'center',
@@ -119,7 +121,7 @@ export default function Categories({ currentUser }) {
         )}
       </div>
 
-      {/* ── Category Cards Grid ── */}
+      {/* Category Cards Grid */}
       <div className="category-pro-grid">
         {categories.map((cat) => (
           <div key={cat.id} className="category-pro-card">
@@ -174,7 +176,7 @@ export default function Categories({ currentUser }) {
         ))}
       </div>
 
-      {/* ── Modal ── */}
+      {/* Modal */}
       {modal && (
         <div className="modal-overlay" onClick={() => setModal(null)}>
           <div className="modal-content" onClick={(e) => e.stopPropagation()} style={{ maxWidth: 460 }}>
@@ -196,9 +198,13 @@ export default function Categories({ currentUser }) {
                     borderRadius: '6px',
                     fontSize: '0.8rem',
                     marginBottom: '14px',
-                    fontWeight: 600
+                    fontWeight: 600,
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: '6px'
                   }}>
-                    ⚠️ {error}
+                    <AlertTriangleIcon size={14} color="#dc2626" />
+                    <span>{error}</span>
                   </div>
                 )}
                 <div className="form-group-pro">
@@ -233,7 +239,7 @@ export default function Categories({ currentUser }) {
         </div>
       )}
 
-      {/* ── Delete Confirmation ── */}
+      {/* Delete Confirmation */}
       {deleteTarget && (
         <ConfirmDialog
           title="Delete Category"
@@ -244,10 +250,10 @@ export default function Categories({ currentUser }) {
         />
       )}
 
-      {/* ── Toast ── */}
+      {/* Toast */}
       {toast && (
         <div className={`toast-banner ${toast.type}`}>
-          <span>{toast.type === 'success' ? '✓' : '⚠️'}</span>
+          {toast.type === 'success' ? <CheckIcon size={14} color="#10b981" /> : <AlertTriangleIcon size={14} color="#ef4444" />}
           <span>{toast.msg}</span>
         </div>
       )}

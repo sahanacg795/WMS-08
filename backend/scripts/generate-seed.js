@@ -30,6 +30,13 @@ const categories = [
   ['Frozen Foods', 'Frozen peas, sweet corn & frozen snacks'],
 ];
 
+// FR4 receiving: suppliers [name, contact]
+const suppliers = [
+  ['Hubballi APMC Traders', 'apmc-traders@example.in'],
+  ['Dharwad Dairy Co-operative', 'dairy-coop@example.in'],
+  ['Karnataka Foods Distributors', 'kfd@example.in'],
+];
+
 // [location_code, zone_name, storage_type, capacity]
 const bins = [
   ['DRY-A-01', 'Dry Store A - Bay 1', 'AMBIENT', 500], ['DRY-A-02', 'Dry Store A - Bay 2', 'AMBIENT', 500],
@@ -132,6 +139,10 @@ products.forEach((p, pi) => {
   }
 });
 
+lines.push('-- 2b. Suppliers (FR4 receiving)');
+lines.push('INSERT INTO suppliers (supplier_id, name, contact) VALUES');
+lines.push(suppliers.map(([n, c], i) => `(${i + 1}, ${q(n)}, ${q(c)})`).join(',\n') + ';\n');
+
 lines.push('-- 3. Bins (current_fill derived from the opening ledger rows below)');
 lines.push('INSERT INTO bins (bin_id, location_code, zone_name, storage_type, capacity, current_fill) VALUES');
 lines.push(bins.map(([code, zone, st, cap], i) => {
@@ -161,4 +172,4 @@ lines.push('INSERT INTO stock_balance (product_id, bin_id, available_qty, reserv
 lines.push(balances.join(',\n') + ';');
 
 fs.writeFileSync(OUT, lines.join('\n') + '\n');
-console.log(`Wrote ${OUT}: ${users.length} users, ${categories.length} categories, ${bins.length} bins, ${products.length} products, ${batchRows.length} batches, ${ledgerRows.length} ledger rows`);
+console.log(`Wrote ${OUT}: ${users.length} users, ${categories.length} categories, ${suppliers.length} suppliers, ${bins.length} bins, ${products.length} products, ${batchRows.length} batches, ${ledgerRows.length} ledger rows`);

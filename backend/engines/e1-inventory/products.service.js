@@ -4,6 +4,7 @@
 // ====================================================================
 const { getAll, getOne, insertAndGetId, runQuery } = require('../../db/init');
 const { HttpError } = require('../../core/errors');
+const audit = require('../e4-audit/audit.service');
 const { skuIndex, normalise } = require('./sku-index');
 const { UNITS, STORAGE_TYPES, EXPIRY_ALERT_DAYS, isPositiveInt } = require('./constants');
 
@@ -120,7 +121,10 @@ async function create(body) {
       [p.sku, p.name, p.description, p.category_id, p.unit, p.price, p.reorder_level, p.is_perishable, p.storage_type]
     );
     skuIndex.set(p.sku, id);
-    return get(id);
+    const created = await get(id);
+    await audit.record({ engine: 'E1', entityType: 'PRODUCT', entityId: id, action: 'CREATED',
+      newValue: { sku: p.sku, name: p.name, unit: p.unit, price: p.price, reorder_level: p.reorder_level, storage_type: p.storage_type } });
+    return created;
   } catch (err) {
     throw dbError(err);
   }
@@ -146,6 +150,12 @@ async function update(id, body) {
     );
     if (p.sku !== existing.sku) skuIndex.delete(existing.sku);
     skuIndex.set(p.sku, existing.product_id);
+    const fields = ['sku', 'name', 'description', 'category_id', 'unit', 'price', 'reorder_level', 'is_perishable', 'storage_type'];
+    const changed = fields.filter((f) => String(existing[f]) !== String(p[f]));
+    if (changed.length) {
+      await audit.record({ engine: 'E1', entityType: 'PRODUCT', entityId: existing.product_id, action: 'UPDATED',
+        oldValue: Object.fromEntries(changed.map((f) => [f, existing[f]])), newValue: Object.fromEntries(changed.map((f) => [f, p[f]])) });
+    }
     return get(existing.product_id);
   } catch (err) {
     throw dbError(err);
@@ -163,6 +173,7 @@ async function remove(id) {
   await runQuery('DELETE FROM batches WHERE product_id = ?', [existing.product_id]);
   await runQuery('DELETE FROM products WHERE product_id = ?', [existing.product_id]);
   skuIndex.delete(existing.sku);
+  await audit.record({ engine: 'E1', entityType: 'PRODUCT', entityId: existing.product_id, action: 'DELETED', oldValue: { sku: existing.sku, name: existing.name } });
 }
 
 async function stats() {

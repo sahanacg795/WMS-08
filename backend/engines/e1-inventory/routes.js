@@ -8,6 +8,7 @@ const catalog = require('./catalog.service');
 const bins = require('./bins.service');
 const batches = require('./batches.service');
 const stock = require('./stock.service');
+const receiving = require('./receiving.service');
 const { UNITS, STORAGE_TYPES, EXPIRY_ALERT_DAYS } = require('./constants');
 
 const master = requirePermission('master.write');
@@ -64,4 +65,25 @@ stockRouter.use(requireAuth);
 stockRouter.get('/availability', wrap(async (req, res) => res.json(await stock.availability(req.query))));
 stockRouter.get('/fefo', wrap(async (req, res) => res.json(await stock.fefoAllocate(req.query))));
 
-module.exports = { productRouter, categoryRouter, binRouter, batchRouter, stockRouter };
+// FR4 receiving: /api/suppliers, /api/purchase-orders, /api/asns
+const recv = requirePermission('receiving.write');
+const supplierRouter = Router();
+supplierRouter.use(requireAuth);
+supplierRouter.get('/', wrap(async (_req, res) => res.json(await receiving.listSuppliers())));
+supplierRouter.post('/', recv, wrap(async (req, res) => res.status(201).json(await receiving.createSupplier(req.body))));
+
+const poRouter = Router();
+poRouter.use(requireAuth);
+poRouter.get('/', wrap(async (req, res) => res.json(await receiving.listPOs(req.query))));
+poRouter.get('/:id', wrap(async (req, res) => res.json(await receiving.getPO(req.params.id))));
+poRouter.post('/', recv, wrap(async (req, res) => res.status(201).json(await receiving.createPO(req.body, req.user))));
+poRouter.post('/:id/send', recv, wrap(async (req, res) => res.json(await receiving.sendPO(req.params.id))));
+poRouter.post('/:id/asn', recv, wrap(async (req, res) => res.status(201).json(await receiving.createASN(req.params.id, req.body))));
+poRouter.post('/:id/close', recv, wrap(async (req, res) => res.json(await receiving.closePO(req.params.id))));
+
+const asnRouter = Router();
+asnRouter.use(requireAuth);
+asnRouter.post('/:id/arrive', recv, wrap(async (req, res) => res.json(await receiving.arriveASN(req.params.id, req.body))));
+asnRouter.post('/:id/grn', recv, wrap(async (req, res) => res.status(201).json(await receiving.createGRN(req.params.id, req.body, req.user))));
+
+module.exports = { productRouter, categoryRouter, binRouter, batchRouter, stockRouter, supplierRouter, poRouter, asnRouter };

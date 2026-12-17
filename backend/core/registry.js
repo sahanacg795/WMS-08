@@ -1,10 +1,13 @@
 // Engine registry: each engine exports { id, name, description, routes, init? }.
 // server.js mounts every route listed here. Sprint 1 approved engines:
-//   E1 Inventory Management, E2 Transaction & Concurrency (implemented)
-//   E3 Order & Dispatch, E4 Audit & Reporting (Sprint 3 - add here when built)
+//   E1 Inventory Management, E2 Transaction & Concurrency,
+//   E3 Order & Dispatch, E4 Audit, Reporting & Requirements Management
+// Mount order = dependency order (Sprint 1 4.10): E1 -> E2 -> E3, E4 alongside.
 const engines = [
   require('../engines/e1-inventory'),
   require('../engines/e2-transaction'),
+  require('../engines/e3-orders'),
+  require('../engines/e4-audit'),
 ];
 
 function mountEngines(app) {
