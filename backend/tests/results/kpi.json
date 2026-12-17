@@ -1,17 +1,17 @@
 {
-  "measured_at": "2026-12-17T17:45:12.109Z",
+  "measured_at": "2026-12-17T19:04:46.861Z",
   "environment": {
     "node": "v22.24.0",
     "platform": "Linux 6.8.0-149-generic arm64",
     "cpus": 4,
     "cpu_model": "unknown",
     "memory_gb": 3.9,
-    "database": "10.6.23-MariaDB-0ubuntu0.22.04.1"
+    "database": "8.0.46-0ubuntu0.22.04.6"
   },
   "workload": {
     "products": 525,
     "ledger_rows": 526,
-    "seconds_to_build": 2.2,
+    "seconds_to_build": 2.9,
     "runs": 3,
     "requests_per_run": 300,
     "concurrency": 10,
@@ -19,112 +19,112 @@
   },
   "NFR1": {
     "target": "p95 and max < 2000 ms for every stock query",
-    "worst_p95_ms": 92.6,
-    "worst_max_ms": 109.2,
+    "worst_p95_ms": 47.4,
+    "worst_max_ms": 59.3,
     "met": true,
     "runs": {
       "GET /api/products?sku= (hash-map lookup)": [
         {
           "run": 1,
           "requests": 300,
-          "p50_ms": 9.2,
-          "p95_ms": 15.2,
-          "p99_ms": 16.6,
-          "max_ms": 18.1
+          "p50_ms": 8.2,
+          "p95_ms": 13.3,
+          "p99_ms": 16.5,
+          "max_ms": 18.7
         },
         {
           "run": 2,
           "requests": 300,
-          "p50_ms": 8.7,
-          "p95_ms": 13.4,
-          "p99_ms": 15.5,
-          "max_ms": 18.9
+          "p50_ms": 8.1,
+          "p95_ms": 12.9,
+          "p99_ms": 14.8,
+          "max_ms": 17.4
         },
         {
           "run": 3,
           "requests": 300,
-          "p50_ms": 8.9,
-          "p95_ms": 14.6,
-          "p99_ms": 17.9,
-          "max_ms": 21.1
+          "p50_ms": 7.8,
+          "p95_ms": 12.2,
+          "p99_ms": 15.3,
+          "max_ms": 20.2
         }
       ],
       "GET /api/stock/availability?product_id=": [
         {
           "run": 1,
           "requests": 300,
-          "p50_ms": 5.2,
-          "p95_ms": 7.5,
-          "p99_ms": 8.2,
-          "max_ms": 8.4
+          "p50_ms": 5.6,
+          "p95_ms": 7.8,
+          "p99_ms": 24.2,
+          "max_ms": 24.4
         },
         {
           "run": 2,
           "requests": 300,
-          "p50_ms": 5.2,
-          "p95_ms": 7.5,
-          "p99_ms": 8,
-          "max_ms": 9
+          "p50_ms": 5.7,
+          "p95_ms": 9.8,
+          "p99_ms": 12.4,
+          "max_ms": 12.6
         },
         {
           "run": 3,
           "requests": 300,
-          "p50_ms": 5.1,
-          "p95_ms": 8.5,
-          "p99_ms": 12,
-          "max_ms": 12.8
+          "p50_ms": 5.3,
+          "p95_ms": 8.3,
+          "p99_ms": 13,
+          "max_ms": 13.6
         }
       ],
       "GET /api/stock/fefo?product_id=&quantity=": [
         {
           "run": 1,
           "requests": 300,
-          "p50_ms": 4.4,
-          "p95_ms": 6.4,
-          "p99_ms": 7.2,
-          "max_ms": 7.5
+          "p50_ms": 4.5,
+          "p95_ms": 6.8,
+          "p99_ms": 7.9,
+          "max_ms": 10.7
         },
         {
           "run": 2,
           "requests": 300,
-          "p50_ms": 4.4,
-          "p95_ms": 7.5,
-          "p99_ms": 9,
-          "max_ms": 12.3
+          "p50_ms": 4.6,
+          "p95_ms": 7.4,
+          "p99_ms": 10.4,
+          "max_ms": 12.5
         },
         {
           "run": 3,
           "requests": 300,
-          "p50_ms": 4.2,
-          "p95_ms": 6.8,
-          "p99_ms": 8.6,
-          "max_ms": 9.2
+          "p50_ms": 4.4,
+          "p95_ms": 6.1,
+          "p99_ms": 6.7,
+          "max_ms": 7.3
         }
       ],
       "GET /api/products (full list with balances)": [
         {
           "run": 1,
           "requests": 300,
-          "p50_ms": 72.7,
-          "p95_ms": 92.4,
-          "p99_ms": 99.6,
-          "max_ms": 105.9
+          "p50_ms": 32.1,
+          "p95_ms": 44.2,
+          "p99_ms": 48.1,
+          "max_ms": 49.2
         },
         {
           "run": 2,
           "requests": 300,
-          "p50_ms": 74.1,
-          "p95_ms": 90.5,
-          "p99_ms": 95,
-          "max_ms": 98.9
+          "p50_ms": 33.2,
+          "p95_ms": 47.4,
+          "p99_ms": 57.6,
+          "max_ms": 59.3
         },
         {
           "run": 3,
           "requests": 300,
-          "p50_ms": 72.2,
-          "p95_ms": 92.6,
-          "p99_ms": 103.3,
-          "max_ms": 109.2
+          "p50_ms": 32.5,
+          "p95_ms": 46.9,
+          "p99_ms": 50.6,
+          "max_ms": 55.4
         }
       ]
     }
@@ -136,13 +136,13 @@
       {
         "run": 1,
         "operations": 200,
-        "wall_ms": 285,
+        "wall_ms": 431,
         "status_counts": {
-          "200": 129,
+          "200": 128,
           "409": 50,
-          "422": 21
+          "422": 22
         },
-        "ledgerRows": 645,
+        "ledgerRows": 644,
         "mismatchedBalances": 0,
         "mismatchedBins": 0,
         "mismatchedReservations": 0,
@@ -152,11 +152,11 @@
       {
         "run": 2,
         "operations": 200,
-        "wall_ms": 227,
+        "wall_ms": 296,
         "status_counts": {
-          "200": 81,
+          "200": 82,
           "409": 50,
-          "422": 69
+          "422": 68
         },
         "ledgerRows": 716,
         "mismatchedBalances": 0,
@@ -168,13 +168,13 @@
       {
         "run": 3,
         "operations": 200,
-        "wall_ms": 228,
+        "wall_ms": 312,
         "status_counts": {
-          "200": 82,
+          "200": 81,
           "409": 50,
-          "422": 68
+          "422": 69
         },
-        "ledgerRows": 788,
+        "ledgerRows": 787,
         "mismatchedBalances": 0,
         "mismatchedBins": 0,
         "mismatchedReservations": 0,

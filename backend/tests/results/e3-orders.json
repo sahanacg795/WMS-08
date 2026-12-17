@@ -11,7 +11,7 @@
         0
       ]
     ],
-    "at": "2026-12-17T17:45:34.150Z"
+    "at": "2026-12-17T19:08:05.672Z"
   },
   {
     "id": "TC-E3-02",
@@ -29,7 +29,7 @@
       "priority must be a whole number from 1 (low) to 5 (urgent)",
       "Product 1 appears twice; combine the lines"
     ],
-    "at": "2026-12-17T17:45:34.163Z"
+    "at": "2026-12-17T19:08:05.679Z"
   },
   {
     "id": "TC-E3-03",
@@ -43,7 +43,7 @@
       "Q-URGENT-A",
       "PICKING"
     ],
-    "at": "2026-12-17T17:45:34.193Z"
+    "at": "2026-12-17T19:08:05.722Z"
   },
   {
     "id": "TC-E3-04",
@@ -64,7 +64,7 @@
       700,
       350
     ],
-    "at": "2026-12-17T17:45:34.241Z"
+    "at": "2026-12-17T19:08:05.763Z"
   },
   {
     "id": "TC-E3-05",
@@ -78,14 +78,14 @@
       0,
       5
     ],
-    "at": "2026-12-17T17:45:34.263Z"
+    "at": "2026-12-17T19:08:05.784Z"
   },
   {
     "id": "TC-E3-06",
     "status": 422,
     "error": "Insufficient free stock: batch B-EGG-1113 in bin COLD-R4 has 12, of which 12 reserved for orders; requested 1",
     "ledgerUnchanged": true,
-    "at": "2026-12-17T17:45:34.272Z"
+    "at": "2026-12-17T19:08:05.794Z"
   },
   {
     "id": "TC-E3-07",
@@ -100,8 +100,8 @@
       10,
       10,
       10,
-      0,
-      10
+      10,
+      0
     ],
     "statuses": [
       "BACKORDERED",
@@ -112,7 +112,7 @@
     ],
     "reserved": 40,
     "available": 40,
-    "at": "2026-12-17T17:45:34.313Z"
+    "at": "2026-12-17T19:08:05.835Z"
   },
   {
     "id": "TC-E3-08",
@@ -136,7 +136,7 @@
       350,
       0
     ],
-    "at": "2026-12-17T17:45:34.356Z"
+    "at": "2026-12-17T19:08:05.879Z"
   },
   {
     "id": "TC-E3-09",
@@ -149,7 +149,7 @@
       "Order 6 is DISPATCHED; only a PACKED order can be dispatched"
     ],
     "ledgerUnchanged": true,
-    "at": "2026-12-17T17:45:34.364Z"
+    "at": "2026-12-17T19:08:05.887Z"
   },
   {
     "id": "TC-E3-10",
@@ -162,7 +162,7 @@
       10,
       6
     ],
-    "at": "2026-12-17T17:45:34.383Z"
+    "at": "2026-12-17T19:08:05.905Z"
   },
   {
     "id": "TC-E3-11",
@@ -178,7 +178,7 @@
       0,
       2
     ],
-    "at": "2026-12-17T17:45:34.436Z"
+    "at": "2026-12-17T19:08:05.945Z"
   },
   {
     "id": "TC-E3-12",
@@ -200,14 +200,14 @@
       355
     ],
     "returned_qty": 8,
-    "at": "2026-12-17T17:45:34.453Z"
+    "at": "2026-12-17T19:08:05.962Z"
   },
   {
     "id": "TC-E3-13",
     "orderStaffDispatch": 403,
     "dispatchStaffCreate": 403,
     "warehousePick": 200,
-    "at": "2026-12-17T17:45:34.467Z"
+    "at": "2026-12-17T19:08:05.974Z"
   },
   {
     "id": "TC-E3-14",
@@ -221,13 +221,13 @@
       0
     ],
     "cancelDispatched": 409,
-    "at": "2026-12-17T17:45:34.494Z"
+    "at": "2026-12-17T19:08:05.998Z"
   },
   {
     "id": "TC-E3-15",
     "dispatch": [
       422,
-      "Cannot dispatch batch B-BAN-1116: expired on 2026-12-16",
+      "Cannot dispatch batch B-BAN-1116: expired on 2026-12-17",
       "has correlation_id"
     ],
     "orderStatus": "PACKED",
@@ -235,7 +235,7 @@
       "PICKED"
     ],
     "ledgerUnchanged": true,
-    "at": "2026-12-17T17:45:34.518Z"
+    "at": "2026-12-17T19:08:06.020Z"
   },
   {
     "id": "TC-E3-16",
@@ -244,6 +244,6 @@
     "mismatchedBins": 0,
     "mismatchedReservations": 0,
     "negativeOrOverReserved": 0,
-    "at": "2026-12-17T17:45:34.524Z"
+    "at": "2026-12-17T19:08:06.027Z"
   }
 ]
