@@ -5,6 +5,7 @@ const jwt = require('jsonwebtoken');
 const { getAll, getOne, runQuery } = require('../../db/init');
 const { HttpError } = require('../../core/errors');
 const { ROLES } = require('./roles');
+const audit = require('../e4-audit/audit.service');
 
 const TOKEN_TTL = process.env.JWT_EXPIRES_IN || '8h';
 let secret = process.env.JWT_SECRET;
@@ -25,9 +26,12 @@ async function login(username, password) {
   const user = await getOne('SELECT * FROM users WHERE username = ? OR email = ?', [key, key]);
   // Same message for unknown user and wrong password (no user enumeration)
   if (!user || !(await bcrypt.compare(String(password), user.password_hash))) {
+    await audit.record({ engine: 'E2', entityType: 'USER', entityId: user ? user.user_id : null, action: 'LOGIN_FAILED',
+      newValue: { identifier: key.slice(0, 100) }, userId: user ? user.user_id : null });
     throw new HttpError(401, 'Invalid username/email or password');
   }
   if (!user.is_active) throw new HttpError(403, 'Account is disabled');
+  await audit.record({ engine: 'E2', entityType: 'USER', entityId: user.user_id, action: 'LOGIN_SUCCESS', newValue: { role: user.role }, userId: user.user_id });
   const token = jwt.sign({ sub: user.user_id, role: user.role, username: user.username }, secret, { expiresIn: TOKEN_TTL });
   return { token, ...toPublicUser(user) };
 }
@@ -72,7 +76,11 @@ async function resetCredentials({ identifier, newUsername, newPassword, newRole 
     newRole ? String(newRole).toUpperCase() : user.role,
     user.user_id,
   ]);
-  return toPublicUser(await getOne(`SELECT ${PUBLIC_FIELDS} FROM users WHERE user_id = ?`, [user.user_id]));
+  const updated = toPublicUser(await getOne(`SELECT ${PUBLIC_FIELDS} FROM users WHERE user_id = ?`, [user.user_id]));
+  await audit.record({ engine: 'E2', entityType: 'USER', entityId: user.user_id, action: 'CREDENTIALS_RESET',
+    oldValue: { username: user.username, role: user.role },
+    newValue: { username: updated.username, role: updated.role, password_changed: Boolean(newPassword) } });
+  return updated;
 }
 
 async function listUsers() {

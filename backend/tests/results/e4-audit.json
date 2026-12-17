@@ -1,0 +1,141 @@
+[
+  {
+    "id": "TC-E4-01",
+    "ledger": 5,
+    "audit": 5,
+    "missing": 0,
+    "at": "2026-12-17T17:45:36.343Z"
+  },
+  {
+    "id": "TC-E4-02",
+    "update": "audit_log is append-only: UPDATE is not allowed",
+    "delete": "audit_log is append-only: DELETE is not allowed",
+    "triggersInstalled": true,
+    "at": "2026-12-17T17:45:36.345Z"
+  },
+  {
+    "id": "TC-E4-03",
+    "dispatch": 200,
+    "echoedHeader": "TC-E4-03-dispatch-0001",
+    "auditRows": [
+      "E2 STOCK_LEDGER STOCK_OUT",
+      "E3 DISPATCH_NOTE CREATED",
+      "E3 ORDER STATUS_CHANGED"
+    ],
+    "users": [
+      "dispatch"
+    ],
+    "at": "2026-12-17T17:45:36.379Z"
+  },
+  {
+    "id": "TC-E4-04",
+    "status": 422,
+    "bodyCorrelation": "TC-E4-04-rejected-0001",
+    "auditRows": 0,
+    "at": "2026-12-17T17:45:36.383Z"
+  },
+  {
+    "id": "TC-E4-05",
+    "summary": {
+      "entries": 6,
+      "total_in": 65,
+      "total_out": 2,
+      "net": 63
+    },
+    "ledger": {
+      "i": 65,
+      "o": 2
+    },
+    "badDate": 400,
+    "reversedRange": 400,
+    "at": "2026-12-17T17:45:36.388Z"
+  },
+  {
+    "id": "TC-E4-06",
+    "orders": 1,
+    "by_status": [
+      {
+        "status": "DISPATCHED",
+        "orders": 1
+      }
+    ],
+    "fill_rate_pct": 100,
+    "bins": 28,
+    "fill": [
+      4279,
+      4279
+    ],
+    "at": "2026-12-17T17:45:36.393Z"
+  },
+  {
+    "id": "TC-E4-07",
+    "openBefore": 0,
+    "openAfterDispatches": 1,
+    "lowStockAlertsCreated": 1,
+    "openAfterRestock": 0,
+    "lastStatus": "RESOLVED",
+    "at": "2026-12-17T17:45:36.430Z"
+  },
+  {
+    "id": "TC-E4-08",
+    "status": 200,
+    "EXPIRED": [
+      "B-CRD-1115"
+    ],
+    "EXPIRY_SOON": [
+      "B-BAN-1116",
+      "B-CRD-1118",
+      "B-MLK-1116A",
+      "B-MLK-1117B",
+      "B-PNR-1114",
+      "B-TOM-1117"
+    ],
+    "OUT_OF_STOCK": [
+      "GRO-PUL-002"
+    ],
+    "at": "2026-12-17T17:45:36.438Z"
+  },
+  {
+    "id": "TC-E4-09",
+    "dispatchReport": 403,
+    "warehouseAudit": 403,
+    "managerReport": 200,
+    "adminAudit": 200,
+    "dispatchAlerts": 200,
+    "noToken": 401,
+    "at": "2026-12-17T17:45:36.453Z"
+  },
+  {
+    "id": "TC-E4-10",
+    "failed": "{\"identifier\":\"order\"}",
+    "success": "{\"role\":\"DISPATCH\"}",
+    "passwordStored": false,
+    "at": "2026-12-17T17:45:36.533Z"
+  },
+  {
+    "id": "TC-E4-11",
+    "status": 200,
+    "requirements": [
+      "FR1",
+      "FR2",
+      "FR3",
+      "FR4",
+      "FR5",
+      "FR6",
+      "FR7",
+      "FR8",
+      "FR9",
+      "UC01",
+      "UC03",
+      "UC05",
+      "UC07",
+      "UC08",
+      "UC09",
+      "UC10",
+      "NFR1",
+      "NFR2"
+    ],
+    "missingFields": [],
+    "at": "2026-12-17T17:45:36.539Z"
+  }
+]

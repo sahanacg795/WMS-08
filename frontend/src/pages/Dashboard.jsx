@@ -80,7 +80,7 @@ export default function Dashboard({ onNavigate }) {
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '22px' }}>
-      {/* ── Hub Operational Hero Tile (Clean Modern Slate with Royal Blue Accent) ── */}
+      {/* Hub Operational Hero Tile (Clean Modern Slate with Royal Blue Accent) */}
       <div className="hero-tile">
         <div>
           <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '8px' }}>
@@ -118,7 +118,7 @@ export default function Dashboard({ onNavigate }) {
         </div>
       </div>
 
-      {/* ── High-Density KPI Row with Clean Vector SVGs ── */}
+      {/* High-Density KPI Row with Clean Vector SVGs */}
       <section className="kpi-row" style={{ margin: 0 }}>
         <div className="kpi-card">
           <div className="kpi-header">
@@ -181,7 +181,7 @@ export default function Dashboard({ onNavigate }) {
         </div>
       </section>
 
-      {/* ── Mid Section: Category Valuation & Storage Utilization ── */}
+      {/* Mid Section: Category Valuation & Storage Utilization */}
       <div style={{
         display: 'grid',
         gridTemplateColumns: 'repeat(auto-fit, minmax(360px, 1fr))',
@@ -280,7 +280,7 @@ export default function Dashboard({ onNavigate }) {
         </div>
       </div>
 
-      {/* ── Bottom Section: Low Stock Watchlist & Recent Commodities ── */}
+      {/* Bottom Section: Low Stock Watchlist & Recent Commodities */}
       <div style={{
         display: 'grid',
         gridTemplateColumns: 'repeat(auto-fit, minmax(360px, 1fr))',

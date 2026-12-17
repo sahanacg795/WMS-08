@@ -3,6 +3,7 @@
 const { getAll, getOne, insertAndGetId } = require('../../db/init');
 const { HttpError } = require('../../core/errors');
 const { isDate, isPositiveInt } = require('./constants');
+const audit = require('../e4-audit/audit.service');
 
 const SELECT = `
   SELECT b.batch_id AS id, b.batch_id, b.product_id, p.sku, p.name AS product_name, p.unit,
@@ -24,13 +25,14 @@ async function list({ product_id, bin_id, include_empty } = {}) {
   return include_empty === 'true' || include_empty === true ? rows : rows.filter((r) => r.quantity > 0);
 }
 
-async function get(id) {
-  const batch = await getOne(`${SELECT} WHERE b.batch_id = ?`, [Number(id)]);
+async function get(id, conn) {
+  const batch = await getOne(`${SELECT} WHERE b.batch_id = ?`, [Number(id)], conn);
   if (!batch) throw new HttpError(404, 'Batch not found');
   return batch;
 }
 
-async function create(body) {
+// `conn` lets FR4 receiving create the batch inside its GRN transaction
+async function create(body, conn) {
   if (body.quantity !== undefined) {
     throw new HttpError(400, 'A batch is created empty; receive its stock with POST /api/transactions (STOCK_IN)');
   }
@@ -46,10 +48,10 @@ async function create(body) {
   if (exp && !isDate(exp)) throw new HttpError(400, 'expiry_date must be YYYY-MM-DD');
   if (mfg && exp && exp < mfg) throw new HttpError(400, 'expiry_date cannot be before manufacture_date');
 
-  const product = await getOne('SELECT product_id, sku, storage_type, is_perishable FROM products WHERE product_id = ?', [Number(body.product_id)]);
+  const product = await getOne('SELECT product_id, sku, storage_type, is_perishable FROM products WHERE product_id = ?', [Number(body.product_id)], conn);
   if (!product) throw new HttpError(400, `Unknown product ${body.product_id}`);
   if (product.is_perishable && !exp) throw new HttpError(400, `${product.sku} is perishable: expiry_date is required`);
-  const bin = await getOne('SELECT bin_id, location_code, storage_type FROM bins WHERE bin_id = ?', [Number(body.bin_id)]);
+  const bin = await getOne('SELECT bin_id, location_code, storage_type FROM bins WHERE bin_id = ?', [Number(body.bin_id)], conn);
   if (!bin) throw new HttpError(400, `Unknown bin ${body.bin_id}`);
   if (bin.storage_type !== product.storage_type) {
     throw new HttpError(422, `${product.sku} needs ${product.storage_type} storage; bin ${bin.location_code} is ${bin.storage_type}`);
@@ -57,9 +59,13 @@ async function create(body) {
   try {
     const id = await insertAndGetId(
       'INSERT INTO batches (product_id, batch_number, manufacture_date, expiry_date, bin_id) VALUES (?, ?, ?, ?, ?)',
-      [product.product_id, number, mfg, exp, bin.bin_id]
+      [product.product_id, number, mfg, exp, bin.bin_id],
+      conn
     );
-    return get(id);
+    const batch = await get(id, conn);
+    await audit.record({ engine: 'E1', entityType: 'BATCH', entityId: id, action: 'CREATED',
+      newValue: { sku: product.sku, batch_number: number, expiry_date: exp, bin: bin.location_code } }, conn);
+    return batch;
   } catch (err) {
     if (err.code === 'ER_DUP_ENTRY') throw new HttpError(409, `Batch ${number} already exists for ${product.sku}`);
     throw err;

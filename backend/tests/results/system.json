@@ -1,0 +1,246 @@
+[
+  {
+    "id": "TC-SYS-01",
+    "steps": [
+      [
+        "po-create",
+        "receiving",
+        201,
+        "SYS01-po-create"
+      ],
+      [
+        "po-send",
+        "receiving",
+        200,
+        "SYS01-po-send"
+      ],
+      [
+        "asn",
+        "receiving",
+        201,
+        "SYS01-asn"
+      ],
+      [
+        "arrive",
+        "receiving",
+        200,
+        "SYS01-arrive"
+      ],
+      [
+        "grn",
+        "receiving",
+        201,
+        "SYS01-grn"
+      ],
+      [
+        "order",
+        "order",
+        201,
+        "SYS01-order"
+      ],
+      [
+        "allocate",
+        "order",
+        200,
+        "SYS01-allocate"
+      ],
+      [
+        "pick",
+        "warehouse",
+        200,
+        "SYS01-pick"
+      ],
+      [
+        "pack",
+        "dispatch",
+        200,
+        "SYS01-pack"
+      ],
+      [
+        "dispatch",
+        "dispatch",
+        200,
+        "SYS01-dispatch"
+      ],
+      [
+        "return",
+        "order",
+        201,
+        "SYS01-return"
+      ]
+    ],
+    "allocatedFEFO": [
+      "B-NDL-1012:38",
+      "B-NDL-SYS1:32"
+    ],
+    "dispatch": [
+      "DISPATCHED",
+      70
+    ],
+    "return": [
+      "RESTOCK",
+      "RETURNED"
+    ],
+    "finalOrder": [
+      "RETURNED",
+      70,
+      2
+    ],
+    "finalStock": 30,
+    "ledger": [
+      "STOCK_IN:38:OPENING",
+      "STOCK_IN:60:GRN",
+      "STOCK_OUT:-38:DISPATCH",
+      "STOCK_OUT:-32:DISPATCH",
+      "RETURN:2:RETURN"
+    ],
+    "auditByStep": {
+      "SYS01-po-create": [
+        "E1:PURCHASE_ORDER:CREATED"
+      ],
+      "SYS01-po-send": [
+        "E1:PURCHASE_ORDER:STATUS_CHANGED"
+      ],
+      "SYS01-asn": [
+        "E1:ASN:CREATED"
+      ],
+      "SYS01-arrive": [
+        "E1:ASN:ARRIVED"
+      ],
+      "SYS01-grn": [
+        "E1:BATCH:CREATED",
+        "E2:STOCK_LEDGER:STOCK_IN",
+        "E1:PURCHASE_ORDER:STATUS_CHANGED",
+        "E1:GRN:CREATED"
+      ],
+      "SYS01-order": [
+        "E3:ORDER:CREATED"
+      ],
+      "SYS01-allocate": [
+        "E3:ORDER:PICK_LIST_GENERATED",
+        "E3:ORDER:STATUS_CHANGED"
+      ],
+      "SYS01-pick": [
+        "E3:ORDER:PICKED"
+      ],
+      "SYS01-pack": [
+        "E3:ORDER:STATUS_CHANGED"
+      ],
+      "SYS01-dispatch": [
+        "E2:STOCK_LEDGER:STOCK_OUT",
+        "E2:STOCK_LEDGER:STOCK_OUT",
+        "E3:DISPATCH_NOTE:CREATED",
+        "E3:ORDER:STATUS_CHANGED"
+      ],
+      "SYS01-return": [
+        "E2:STOCK_LEDGER:RETURN",
+        "E3:RETURN:CREATED",
+        "E3:ORDER:STATUS_CHANGED"
+      ]
+    },
+    "invariants": {
+      "ledgerRows": 30,
+      "mismatchedBalances": 0,
+      "mismatchedBins": 0,
+      "mismatchedReservations": 0,
+      "negativeOrOverReserved": 0
+    },
+    "at": "2026-12-17T17:45:38.443Z"
+  },
+  {
+    "id": "TC-SYS-02",
+    "operations": 40,
+    "statusCounts": {
+      "200": 32,
+      "409": 5,
+      "422": 3
+    },
+    "finalAvailable": 350,
+    "finalReserved": 300,
+    "invariants": {
+      "ledgerRows": 52,
+      "mismatchedBalances": 0,
+      "mismatchedBins": 0,
+      "mismatchedReservations": 0,
+      "negativeOrOverReserved": 0
+    },
+    "at": "2026-12-17T17:45:38.618Z"
+  },
+  {
+    "id": "TC-SYS-03",
+    "codes": [
+      200,
+      400
+    ],
+    "dispatchNotes": 1,
+    "ledgerRows": 1,
+    "at": "2026-12-17T17:45:38.692Z"
+  },
+  {
+    "id": "TC-SYS-04",
+    "codes": [
+      200,
+      200
+    ],
+    "orders": [
+      "WORKER-A",
+      "WORKER-B"
+    ],
+    "at": "2026-12-17T17:45:38.711Z"
+  },
+  {
+    "id": "TC-SYS-05",
+    "rounds": [
+      {
+        "allocated": 21,
+        "stockOuts200": 3,
+        "available": 21,
+        "reserved": 21
+      },
+      {
+        "allocated": 18,
+        "stockOuts200": 4,
+        "available": 18,
+        "reserved": 18
+      },
+      {
+        "allocated": 18,
+        "stockOuts200": 4,
+        "available": 18,
+        "reserved": 18
+      },
+      {
+        "allocated": 18,
+        "stockOuts200": 4,
+        "available": 18,
+        "reserved": 18
+      },
+      {
+        "allocated": 18,
+        "stockOuts200": 4,
+        "available": 18,
+        "reserved": 18
+      },
+      {
+        "allocated": 18,
+        "stockOuts200": 4,
+        "available": 18,
+        "reserved": 18
+      },
+      {
+        "allocated": 18,
+        "stockOuts200": 4,
+        "available": 18,
+        "reserved": 18
+      },
+      {
+        "allocated": 15,
+        "stockOuts200": 5,
+        "available": 15,
+        "reserved": 15
+      }
+    ],
+    "violations": 0,
+    "at": "2026-12-17T17:45:39.043Z"
+  }
+]

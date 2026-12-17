@@ -7,20 +7,26 @@
 //        -> idempotency check -> business validation
 //        -> INSERT stock_ledger row(s) -> UPDATE stock_balance + bins.current_fill
 //   3. commits, or rolls back with nothing stored
-// Deadlocks / lock timeouts are retried up to 3 times.
+//        -> E4 audit row per ledger row + E1 stock-alert check
+//   3. commits, or rolls back with nothing stored (ledger, balance, audit, alerts)
+// Deadlocks / lock timeouts are retried up to 3 times (db/init.js withTransaction).
+// E3 (dispatch, returns) and E1 receiving (GRN stock-in) call
+// applyTransaction() inside their own transaction, so their order/GRN
+// update and the ledger entry commit together.
 // ====================================================================
 const { getAll, getOne, withTransaction } = require('../../db/init');
 const { HttpError } = require('../../core/errors');
 const { can } = require('./roles');
 const e1 = require('../e1-inventory/interface'); // E1 <-> E2 contract
+const e1Alerts = require('../e1-inventory/alerts'); // E1 -> E4 alert events
+const audit = require('../e4-audit/audit.service'); // E2 -> E4 ledger events
 
 const TYPES = ['STOCK_IN', 'STOCK_OUT', 'ADJUSTMENT', 'TRANSFER', 'RETURN'];
 const MAX_QTY = 1000000;
-const RETRYABLE = new Set(['ER_LOCK_DEADLOCK', 'ER_LOCK_WAIT_TIMEOUT']);
 
 const isPositiveInt = (v) => Number.isInteger(Number(v)) && Number(v) > 0;
 
-// ── 1. Shape validation (400) ─────────────────────────────────
+// 1. Shape validation (400)
 function normalize(input = {}) {
   const type = String(input.type || '').trim().toUpperCase().replace(/-/g, '_');
   if (!TYPES.includes(type)) throw new HttpError(400, `type must be one of: ${TYPES.join(', ')}`);
@@ -64,7 +70,7 @@ function normalize(input = {}) {
   };
 }
 
-// ── Result shape (same for a fresh commit and a 409 replay) ──
+// Result shape (same for a fresh commit and a 409 replay)
 function formatResult(rows) {
   const out = rows.find((r) => r.transaction_type === 'TRANSFER_OUT');
   const inn = rows.find((r) => r.transaction_type === 'TRANSFER_IN');
@@ -99,8 +105,8 @@ async function findByKey(key, conn) {
   return getAll('SELECT * FROM stock_ledger WHERE idempotency_key IN (?, ?) ORDER BY ledger_id', [key, `${key}:in`], conn);
 }
 
-// ── 2. The transaction itself ─────────────────────────────────
-async function execute(conn, r, user) {
+// 2. The transaction itself
+async function execute(conn, r, user, opts = {}) {
   const product = await e1.getProductRef(conn, r.productId);
   if (!product) throw new HttpError(400, `Unknown product ${r.productId}`);
   const batch = await e1.getBatchRef(conn, r.batchId);
@@ -149,10 +155,19 @@ async function execute(conn, r, user) {
         throw new HttpError(422, `Bin ${bin.location_code} capacity exceeded: ${bin.current_fill}/${bin.capacity} used, ${delta} more requested`);
       }
     } else {
+      const want = -delta;
       const batchQty = await e1.getBatchStockInBin(conn, batch.batch_id, binId);
       const available = balances[binId].available_qty;
-      if (batchQty < -delta || available < -delta) {
-        throw new HttpError(422, `Insufficient stock: batch ${batch.batch_number} in bin ${bin.location_code} has ${batchQty}, requested ${-delta}`);
+      if (batchQty < want || available < want) {
+        throw new HttpError(422, `Insufficient stock: batch ${batch.batch_number} in bin ${bin.location_code} has ${batchQty}, requested ${want}`);
+      }
+      // Stock reserved for orders (E3 pick lists) can only leave through that
+      // order's dispatch, which passes opts.consumeReservation.
+      const batchReserved = await e1.getBatchReserved(conn, batch.batch_id, binId);
+      if (opts.consumeReservation) {
+        if (batchReserved < want) throw new Error(`Reservation mismatch on batch ${batch.batch_number}: ${batchReserved} reserved, ${want} dispatched`);
+      } else if (batchQty - batchReserved < want) {
+        throw new HttpError(422, `Insufficient free stock: batch ${batch.batch_number} in bin ${bin.location_code} has ${batchQty}, of which ${batchReserved} reserved for orders; requested ${want}`);
       }
       if (r.type === 'STOCK_OUT' && batch.is_expired) {
         throw new HttpError(422, `Cannot dispatch batch ${batch.batch_number}: expired on ${batch.expiry_date}`);
@@ -173,28 +188,48 @@ async function execute(conn, r, user) {
         r.reason, ledgerType === 'TRANSFER_IN' ? `${r.key}:in` : r.key, user.user_id]
     );
     ids.push(res.insertId);
+    if (opts.consumeReservation && delta < 0) await e1.changeReservation(conn, product.product_id, batch.batch_id, binId, delta);
   }
   const rows = await getAll(`SELECT * FROM stock_ledger WHERE ledger_id IN (${ids.map(() => '?').join(',')}) ORDER BY ledger_id`, ids, conn);
+
+  // Committed ledger entry -> E4 audit trail (same transaction: Committed -> Logged)
+  for (const row of rows) {
+    await audit.record({ engine: 'E2', entityType: 'STOCK_LEDGER', entityId: row.ledger_id, action: row.transaction_type,
+      newValue: { sku: product.sku, bin_id: row.bin_id, batch_id: row.batch_id, quantity: row.quantity, balance_after: row.balance_after,
+        reference_type: row.reference_type, reference_id: row.reference_id, reason: row.reason, idempotency_key: row.idempotency_key },
+      userId: user.user_id }, conn);
+  }
+  // Balance changed -> E1 re-checks low / out-of-stock alerts (E1 -> E4)
+  await e1Alerts.evaluateStock(conn, product.product_id);
   return formatResult(rows);
 }
 
-// ── Public API ────────────────────────────────────────────────
+// Public API
+// For other engines: validate + RBAC + execute on the caller's transaction.
+//   opts.consumeReservation - E3 dispatch only: the stock-out takes stock
+//   that E3 reserved for this order (and releases the reservation).
+async function applyTransaction(conn, input, user, opts = {}) {
+  const r = normalize(input);
+  if (!can(user.role, `txn.${r.type}`)) {
+    throw new HttpError(403, `Role ${user.role} is not allowed to perform ${r.type}`);
+  }
+  return execute(conn, r, user, opts);
+}
+
+// POST /api/transactions: one stock change in its own transaction
 async function createTransaction(input, user) {
   const r = normalize(input);
   if (!can(user.role, `txn.${r.type}`)) {
     throw new HttpError(403, `Role ${user.role} is not allowed to perform ${r.type}`);
   }
-  for (let attempt = 1; ; attempt++) {
-    try {
-      return await withTransaction((conn) => execute(conn, r, user));
-    } catch (err) {
-      if (RETRYABLE.has(err.code) && attempt < 3) continue;
-      if (err.code === 'ER_DUP_ENTRY' && /idempotency/.test(err.sqlMessage || '')) {
-        const original = await findByKey(r.key);
-        throw new HttpError(409, 'Duplicate idempotency_key: this request was already processed', { original: formatResult(original) });
-      }
-      throw err;
+  try {
+    return await withTransaction((conn) => execute(conn, r, user));
+  } catch (err) {
+    if (err.code === 'ER_DUP_ENTRY' && /idempotency/.test(err.sqlMessage || '')) {
+      const original = await findByKey(r.key);
+      throw new HttpError(409, 'Duplicate idempotency_key: this request was already processed', { original: formatResult(original) });
     }
+    throw err;
   }
 }
 
@@ -228,4 +263,4 @@ async function getLedgerEntry(id) {
   return row;
 }
 
-module.exports = { TYPES, createTransaction, listLedger, getLedgerEntry, normalize };
+module.exports = { TYPES, createTransaction, applyTransaction, listLedger, getLedgerEntry, normalize, findByKey, formatResult };

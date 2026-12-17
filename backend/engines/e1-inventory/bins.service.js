@@ -2,6 +2,7 @@
 // current_fill is maintained by E2 together with the ledger; read-only here.
 const { getAll, getOne, insertAndGetId, runQuery } = require('../../db/init');
 const { HttpError } = require('../../core/errors');
+const audit = require('../e4-audit/audit.service');
 const { STORAGE_TYPES, isPositiveInt } = require('./constants');
 
 const SELECT = `
@@ -40,8 +41,11 @@ async function create(body) {
   if (body.current_fill !== undefined) throw new HttpError(400, 'current_fill is maintained by E2 transactions and cannot be set');
   const b = validate({ ...body });
   try {
-    return get(await insertAndGetId('INSERT INTO bins (location_code, zone_name, storage_type, capacity) VALUES (?, ?, ?, ?)',
-      [b.location_code, b.zone_name, b.storage_type, b.capacity]));
+    const id = await insertAndGetId('INSERT INTO bins (location_code, zone_name, storage_type, capacity) VALUES (?, ?, ?, ?)',
+      [b.location_code, b.zone_name, b.storage_type, b.capacity]);
+    await audit.record({ engine: 'E1', entityType: 'BIN', entityId: id, action: 'CREATED',
+      newValue: { location_code: b.location_code, storage_type: b.storage_type, capacity: b.capacity } });
+    return get(id);
   } catch (err) {
     throw dup(err);
   }
@@ -60,6 +64,8 @@ async function update(id, body) {
   try {
     await runQuery('UPDATE bins SET location_code = ?, zone_name = ?, storage_type = ?, capacity = ? WHERE bin_id = ?',
       [b.location_code, b.zone_name, b.storage_type, b.capacity, existing.bin_id]);
+    await audit.record({ engine: 'E1', entityType: 'BIN', entityId: existing.bin_id, action: 'UPDATED',
+      oldValue: { location_code: existing.location_code, capacity: existing.capacity }, newValue: { location_code: b.location_code, capacity: b.capacity } });
     return get(existing.bin_id);
   } catch (err) {
     throw dup(err);

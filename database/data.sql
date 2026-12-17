@@ -10,12 +10,12 @@
 
 -- 1. Users (bcrypt password hashes)
 INSERT INTO users (user_id, username, email, password_hash, role, full_name) VALUES
-(1, 'admin', 'admin@hubballiwms.in', '$2a$10$DlTsy6PzTZ2JU.zunyCfGOA952SZRu8R3sjKmPtx4X3hi7TW5IMq2', 'ADMIN', 'Admin'),
-(2, 'manager', 'manager@hubballiwms.in', '$2a$10$XjpFR.TWW6l/VlNEyk.VguJvkWfTQUhRSsWJ.D2J4OaGsQi28Xmiu', 'MANAGER', 'Manager'),
-(3, 'receiving', 'receiving@hubballiwms.in', '$2a$10$ehtrPfp0q9CVpi1I0lw/Oe1hdLfQiAq.8mPQYcMPIYdiqiyEshpzK', 'RECEIVING', 'Receiving Staff'),
-(4, 'warehouse', 'warehouse@hubballiwms.in', '$2a$10$f1sz13FFsa2a3dmgb/kfWOLRmjNKuWkD12bW2PPI2./YCrnI4j/0e', 'WAREHOUSE', 'Warehouse Staff'),
-(5, 'order', 'order@hubballiwms.in', '$2a$10$ya1LuIDvjO9R76Bw5XjwGujpu1ODskQGaemdtEgilS4q5RXvncyiK', 'ORDER', 'Order Staff'),
-(6, 'dispatch', 'dispatch@hubballiwms.in', '$2a$10$i.zCYaU//MB2Xkqwr63xL.jNrb6BtozoH3Na.8uUjg5lD.zwS8I.K', 'DISPATCH', 'Dispatch Staff');
+(1, 'admin', 'admin@hubballiwms.in', '$2a$10$EgpFld7DxRynSeNrdOKTvehuY03xw1H92YTxaYrGUV2RtWWLiE6ua', 'ADMIN', 'Admin'),
+(2, 'manager', 'manager@hubballiwms.in', '$2a$10$8Ga85Pauf.pi7NzYH5qT4.YBbym0vxg.Bx385uNDc9sG8EeCLCNb.', 'MANAGER', 'Manager'),
+(3, 'receiving', 'receiving@hubballiwms.in', '$2a$10$pv9L87kt3IjPkKrEolY1kOu3mNBqyae/7oaqdQF1VPXkLf5KB2SFG', 'RECEIVING', 'Receiving Staff'),
+(4, 'warehouse', 'warehouse@hubballiwms.in', '$2a$10$gpfV6yX/Zshe4PXDMPmpue2NoL4BQ.VYQc2RfWdYQsTzb1uZitZvW', 'WAREHOUSE', 'Warehouse Staff'),
+(5, 'order', 'order@hubballiwms.in', '$2a$10$tQcZapFklHGc8MQA.L8lh.bOE3vFQYrPR2Esd93j1RrOzeqIXdJWS', 'ORDER', 'Order Staff'),
+(6, 'dispatch', 'dispatch@hubballiwms.in', '$2a$10$vJ0uPWnvK9if.i0XRLnPYubwxQdQ.Hq12MAU.2YIfDBd3LYud.rDC', 'DISPATCH', 'Dispatch Staff');
 
 -- 2. Categories
 INSERT INTO categories (category_id, name, description) VALUES
@@ -27,6 +27,12 @@ INSERT INTO categories (category_id, name, description) VALUES
 (6, 'Beverages', 'Tea, coffee, juices & packaged water'),
 (7, 'Packaged Foods & Snacks', 'Biscuits, namkeen, noodles, ready-to-eat'),
 (8, 'Frozen Foods', 'Frozen peas, sweet corn & frozen snacks');
+
+-- 2b. Suppliers (FR4 receiving)
+INSERT INTO suppliers (supplier_id, name, contact) VALUES
+(1, 'Hubballi APMC Traders', 'apmc-traders@example.in'),
+(2, 'Dharwad Dairy Co-operative', 'dairy-coop@example.in'),
+(3, 'Karnataka Foods Distributors', 'kfd@example.in');
 
 -- 3. Bins (current_fill derived from the opening ledger rows below)
 INSERT INTO bins (bin_id, location_code, zone_name, storage_type, capacity, current_fill) VALUES

@@ -7,7 +7,8 @@
     "start": "node server.js",
     "test": "node --test --test-concurrency=1 \"tests/*.test.js\"",
     "db:reset": "node scripts/db-reset.js",
-    "seed:generate": "node scripts/generate-seed.js"
+    "seed:generate": "node scripts/generate-seed.js",
+    "kpi": "node scripts/kpi.js"
   },
   "dependencies": {
     "bcryptjs": "^2.4.3",

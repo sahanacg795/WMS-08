@@ -200,7 +200,7 @@ export default function Inventory({ currentUser }) {
 
   return (
     <div>
-      {/* ── KPI Row ── */}
+      {/* KPI Row */}
       <section className="kpi-row">
         <div className="kpi-card">
           <div className="kpi-header">
@@ -263,7 +263,7 @@ export default function Inventory({ currentUser }) {
         </div>
       </section>
 
-      {/* ── Interactive Command & Filter Bar ── */}
+      {/* Interactive Command & Filter Bar */}
       <section className="control-bar">
         {/* Search Field with "/" shortcut */}
         <div className="search-field">
@@ -292,13 +292,13 @@ export default function Inventory({ currentUser }) {
             className={`filter-chip ${statusFilter === 'LOW' ? 'active' : ''}`}
             onClick={() => setStatusFilter(statusFilter === 'LOW' ? 'ALL' : 'LOW')}
           >
-            ⚠️ Low Stock <span className="chip-count">{stats?.lowStock || 0}</span>
+            <AlertTriangleIcon size={13} color={statusFilter === 'LOW' ? '#ffffff' : '#d97706'} /> Low Stock <span className="chip-count">{stats?.lowStock || 0}</span>
           </button>
           <button
             className={`filter-chip ${statusFilter === 'OUT' ? 'active' : ''}`}
             onClick={() => setStatusFilter(statusFilter === 'OUT' ? 'ALL' : 'OUT')}
           >
-            🔴 Out of Stock <span className="chip-count">{stats?.outOfStock || 0}</span>
+            <span style={{ width: 8, height: 8, borderRadius: '50%', background: '#dc2626', display: 'inline-block' }} /> Out of Stock <span className="chip-count">{stats?.outOfStock || 0}</span>
           </button>
           <button
             className={`filter-chip ${statusFilter === 'SOON' ? 'active' : ''}`}
@@ -338,7 +338,7 @@ export default function Inventory({ currentUser }) {
         )}
       </section>
 
-      {/* ── High-Density Logistics Table ── */}
+      {/* High-Density Logistics Table */}
       <section className="logistics-table-container">
         <div className="table-scroll">
           <table className="logistics-table">
@@ -535,7 +535,7 @@ export default function Inventory({ currentUser }) {
         </div>
       </section>
 
-      {/* ── Product Add/Edit Modal ── */}
+      {/* Product Add/Edit Modal */}
       {modal && (
         <ProductModal
           product={modal === 'add' ? null : modal}
@@ -545,7 +545,7 @@ export default function Inventory({ currentUser }) {
         />
       )}
 
-      {/* ── Stock movement (E2 transaction) ── */}
+      {/* Stock movement (E2 transaction) */}
       {stockTarget && (
         <StockMovementModal
           product={stockTarget}
@@ -555,7 +555,7 @@ export default function Inventory({ currentUser }) {
         />
       )}
 
-      {/* ── Confirm Delete Dialog ── */}
+      {/* Confirm Delete Dialog */}
       {deleteTarget && (
         <ConfirmDialog
           title="De-register SKU"
@@ -566,10 +566,10 @@ export default function Inventory({ currentUser }) {
         />
       )}
 
-      {/* ── Feedback Toast ── */}
+      {/* Feedback Toast */}
       {toast && (
         <div className={`toast-banner ${toast.type}`}>
-          <span>{toast.type === 'success' ? '✓' : '⚠️'}</span>
+          {toast.type === 'success' ? <CheckIcon size={14} color="#10b981" /> : <AlertTriangleIcon size={14} color="#ef4444" />}
           <span>{toast.msg}</span>
         </div>
       )}
