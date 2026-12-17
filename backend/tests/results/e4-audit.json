@@ -4,14 +4,14 @@
     "ledger": 5,
     "audit": 5,
     "missing": 0,
-    "at": "2026-12-17T17:45:36.343Z"
+    "at": "2026-12-17T19:08:06.944Z"
   },
   {
     "id": "TC-E4-02",
     "update": "audit_log is append-only: UPDATE is not allowed",
     "delete": "audit_log is append-only: DELETE is not allowed",
     "triggersInstalled": true,
-    "at": "2026-12-17T17:45:36.345Z"
+    "at": "2026-12-17T19:08:06.946Z"
   },
   {
     "id": "TC-E4-03",
@@ -25,14 +25,14 @@
     "users": [
       "dispatch"
     ],
-    "at": "2026-12-17T17:45:36.379Z"
+    "at": "2026-12-17T19:08:06.984Z"
   },
   {
     "id": "TC-E4-04",
     "status": 422,
     "bodyCorrelation": "TC-E4-04-rejected-0001",
     "auditRows": 0,
-    "at": "2026-12-17T17:45:36.383Z"
+    "at": "2026-12-17T19:08:06.988Z"
   },
   {
     "id": "TC-E4-05",
@@ -48,7 +48,7 @@
     },
     "badDate": 400,
     "reversedRange": 400,
-    "at": "2026-12-17T17:45:36.388Z"
+    "at": "2026-12-17T19:08:06.994Z"
   },
   {
     "id": "TC-E4-06",
@@ -65,7 +65,7 @@
       4279,
       4279
     ],
-    "at": "2026-12-17T17:45:36.393Z"
+    "at": "2026-12-17T19:08:06.999Z"
   },
   {
     "id": "TC-E4-07",
@@ -74,7 +74,7 @@
     "lowStockAlertsCreated": 1,
     "openAfterRestock": 0,
     "lastStatus": "RESOLVED",
-    "at": "2026-12-17T17:45:36.430Z"
+    "at": "2026-12-17T19:08:07.029Z"
   },
   {
     "id": "TC-E4-08",
@@ -93,7 +93,7 @@
     "OUT_OF_STOCK": [
       "GRO-PUL-002"
     ],
-    "at": "2026-12-17T17:45:36.438Z"
+    "at": "2026-12-17T19:08:07.036Z"
   },
   {
     "id": "TC-E4-09",
@@ -103,14 +103,14 @@
     "adminAudit": 200,
     "dispatchAlerts": 200,
     "noToken": 401,
-    "at": "2026-12-17T17:45:36.453Z"
+    "at": "2026-12-17T19:08:07.050Z"
   },
   {
     "id": "TC-E4-10",
     "failed": "{\"identifier\":\"order\"}",
     "success": "{\"role\":\"DISPATCH\"}",
     "passwordStored": false,
-    "at": "2026-12-17T17:45:36.533Z"
+    "at": "2026-12-17T19:08:07.126Z"
   },
   {
     "id": "TC-E4-11",
@@ -136,6 +136,6 @@
       "NFR2"
     ],
     "missingFields": [],
-    "at": "2026-12-17T17:45:36.539Z"
+    "at": "2026-12-17T19:08:07.128Z"
   }
 ]

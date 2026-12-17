@@ -8,8 +8,10 @@ Environments:
 - Defects were found in the development sandbox (Linux, 2 vCPU, 7.8 GB RAM,
   Node 22, MariaDB 10.11).
 - Final retest on the team Mac's Linux VM (Ubuntu 22.04 arm64, 4 vCPU,
-  3.9 GB, Node 22, MariaDB 10.6.23): `npm test` 70/70, system tests 3 runs in
-  a row 5/5, `npm run kpi` NFR1 worst max 109 ms, NFR2 0 mismatches.
+  3.9 GB, Node 22) against **MySQL 8.0.46**, the database the project targets:
+  `npm test` 70/70, system tests 3 runs in a row 5/5, `npm run kpi` NFR1 worst
+  max 59 ms, NFR2 0 mismatches. (An earlier retest on MariaDB 10.6.23 gave the
+  same pass/fail results, NFR1 worst max 109 ms.)
 Test databases are `<DB_NAME>_test`, rebuilt per test file.
 
 | ID | Found by | Severity | Engine(s) | Status |

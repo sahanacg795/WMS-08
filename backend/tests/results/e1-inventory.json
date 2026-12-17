@@ -5,7 +5,7 @@
     "status": 201,
     "sku": "GRO-DAI-010",
     "quantity": 0,
-    "at": "2026-12-17T17:45:28.051Z"
+    "at": "2026-12-17T19:08:02.205Z"
   },
   {
     "id": "TC-E1-02",
@@ -18,7 +18,7 @@
       "Reorder level must be a positive whole number"
     ],
     "badUnit": 400,
-    "at": "2026-12-17T17:45:28.060Z"
+    "at": "2026-12-17T19:08:02.213Z"
   },
   {
     "id": "TC-E1-03",
@@ -27,13 +27,13 @@
     "error": "\"quantity\" cannot be set on a product. Stock changes only through E2: POST /api/transactions",
     "quantityBefore": 140,
     "quantityAfter": 140,
-    "at": "2026-12-17T17:45:28.072Z"
+    "at": "2026-12-17T19:08:02.220Z"
   },
   {
     "id": "TC-E1-04",
     "status": 409,
     "error": "SKU \"GRO-STA-001\" already exists",
-    "at": "2026-12-17T17:45:28.077Z"
+    "at": "2026-12-17T19:08:02.222Z"
   },
   {
     "id": "TC-E1-05",
@@ -46,7 +46,7 @@
       "old": 404,
       "new": 200
     },
-    "at": "2026-12-17T17:45:28.096Z"
+    "at": "2026-12-17T19:08:02.235Z"
   },
   {
     "id": "TC-E1-06",
@@ -56,7 +56,7 @@
       "B-MLK-1116A:300",
       "B-MLK-1117B:400"
     ],
-    "at": "2026-12-17T17:45:28.102Z"
+    "at": "2026-12-17T19:08:02.239Z"
   },
   {
     "id": "TC-E1-07",
@@ -66,7 +66,7 @@
       "B-MLK-1117B:50"
     ],
     "shortfall": 0,
-    "at": "2026-12-17T17:45:28.108Z"
+    "at": "2026-12-17T19:08:02.243Z"
   },
   {
     "id": "TC-E1-08",
@@ -78,7 +78,7 @@
     "skipped": [
       "B-CRD-1115"
     ],
-    "at": "2026-12-17T17:45:28.113Z"
+    "at": "2026-12-17T19:08:02.246Z"
   },
   {
     "id": "TC-E1-09",
@@ -92,7 +92,7 @@
     ],
     "deleteUsed": 409,
     "setFill": 400,
-    "at": "2026-12-17T17:45:28.128Z"
+    "at": "2026-12-17T19:08:02.259Z"
   },
   {
     "id": "TC-E1-10",
@@ -106,13 +106,13 @@
       0
     ],
     "duplicate": 409,
-    "at": "2026-12-17T17:45:28.142Z"
+    "at": "2026-12-17T19:08:02.270Z"
   },
   {
     "id": "TC-E1-11",
     "status": 409,
     "error": "GRO-STA-001 has 1 ledger entries and cannot be deleted (the stock history is kept)",
-    "at": "2026-12-17T17:45:28.146Z"
+    "at": "2026-12-17T19:08:02.274Z"
   },
   {
     "id": "TC-E1-12",
@@ -127,7 +127,7 @@
       "GRO-STA-003",
       "GRO-FNV-002"
     ],
-    "at": "2026-12-17T17:45:28.162Z"
+    "at": "2026-12-17T19:08:02.287Z"
   },
   {
     "id": "TC-E1-13",
@@ -137,6 +137,6 @@
       403,
       "Role DISPATCH is not allowed to perform this action (master.write)"
     ],
-    "at": "2026-12-17T17:45:28.243Z"
+    "at": "2026-12-17T19:08:02.370Z"
   }
 ]

@@ -145,7 +145,7 @@
       "mismatchedReservations": 0,
       "negativeOrOverReserved": 0
     },
-    "at": "2026-12-17T17:45:38.443Z"
+    "at": "2026-12-17T19:08:08.178Z"
   },
   {
     "id": "TC-SYS-02",
@@ -164,7 +164,7 @@
       "mismatchedReservations": 0,
       "negativeOrOverReserved": 0
     },
-    "at": "2026-12-17T17:45:38.618Z"
+    "at": "2026-12-17T19:08:08.314Z"
   },
   {
     "id": "TC-SYS-03",
@@ -174,7 +174,7 @@
     ],
     "dispatchNotes": 1,
     "ledgerRows": 1,
-    "at": "2026-12-17T17:45:38.692Z"
+    "at": "2026-12-17T19:08:08.356Z"
   },
   {
     "id": "TC-SYS-04",
@@ -186,11 +186,17 @@
       "WORKER-A",
       "WORKER-B"
     ],
-    "at": "2026-12-17T17:45:38.711Z"
+    "at": "2026-12-17T19:08:08.378Z"
   },
   {
     "id": "TC-SYS-05",
     "rounds": [
+      {
+        "allocated": 15,
+        "stockOuts200": 5,
+        "available": 15,
+        "reserved": 15
+      },
       {
         "allocated": 21,
         "stockOuts200": 3,
@@ -198,49 +204,43 @@
         "reserved": 21
       },
       {
-        "allocated": 18,
-        "stockOuts200": 4,
-        "available": 18,
-        "reserved": 18
-      },
-      {
-        "allocated": 18,
-        "stockOuts200": 4,
-        "available": 18,
-        "reserved": 18
-      },
-      {
-        "allocated": 18,
-        "stockOuts200": 4,
-        "available": 18,
-        "reserved": 18
-      },
-      {
-        "allocated": 18,
-        "stockOuts200": 4,
-        "available": 18,
-        "reserved": 18
-      },
-      {
-        "allocated": 18,
-        "stockOuts200": 4,
-        "available": 18,
-        "reserved": 18
-      },
-      {
-        "allocated": 18,
-        "stockOuts200": 4,
-        "available": 18,
-        "reserved": 18
+        "allocated": 24,
+        "stockOuts200": 2,
+        "available": 24,
+        "reserved": 24
       },
       {
         "allocated": 15,
         "stockOuts200": 5,
         "available": 15,
         "reserved": 15
+      },
+      {
+        "allocated": 27,
+        "stockOuts200": 1,
+        "available": 27,
+        "reserved": 27
+      },
+      {
+        "allocated": 18,
+        "stockOuts200": 4,
+        "available": 18,
+        "reserved": 18
+      },
+      {
+        "allocated": 24,
+        "stockOuts200": 2,
+        "available": 24,
+        "reserved": 24
+      },
+      {
+        "allocated": 18,
+        "stockOuts200": 4,
+        "available": 18,
+        "reserved": 18
       }
     ],
     "violations": 0,
-    "at": "2026-12-17T17:45:39.043Z"
+    "at": "2026-12-17T19:08:08.635Z"
   }
 ]
