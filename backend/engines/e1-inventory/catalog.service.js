@@ -1,6 +1,7 @@
 // E1 - Grocery categories (product classification, FR1)
 const { getAll, getOne, insertAndGetId, runQuery } = require('../../db/init');
 const { HttpError } = require('../../core/errors');
+const audit = require('../e4-audit/audit.service');
 
 const SELECT = 'SELECT c.category_id AS id, c.category_id, c.name, c.description FROM categories c';
 
@@ -25,7 +26,9 @@ async function create({ name, description }) {
   name = String(name || '').trim();
   if (!name) throw new HttpError(400, 'Name is required');
   try {
-    return get(await insertAndGetId('INSERT INTO categories (name, description) VALUES (?, ?)', [name, description || null]));
+    const id = await insertAndGetId('INSERT INTO categories (name, description) VALUES (?, ?)', [name, description || null]);
+    await audit.record({ engine: 'E1', entityType: 'CATEGORY', entityId: id, action: 'CREATED', newValue: { name } });
+    return get(id);
   } catch (err) {
     throw dup(err, name);
   }
@@ -49,6 +52,7 @@ async function update(id, { name, description }) {
 async function remove(id) {
   const existing = await get(id);
   await runQuery('DELETE FROM categories WHERE category_id = ?', [existing.category_id]);
+  await audit.record({ engine: 'E1', entityType: 'CATEGORY', entityId: existing.category_id, action: 'DELETED', oldValue: { name: existing.name } });
 }
 
 module.exports = { list, get, create, update, remove };

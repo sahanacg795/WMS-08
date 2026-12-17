@@ -1,7 +1,5 @@
-/* ═══════════════════════════════════════════════════════════════
-   WMS MVP — Modern Clean Slate / Light Design System (Stripe/Linear style)
-   Clean off-white sidebar (#f8fafc), crisp white tiles & royal blue accents
-   ═══════════════════════════════════════════════════════════════ */
+/* WMS MVP - Modern Clean Slate / Light Design System
+   Clean off-white sidebar (#f8fafc), crisp white tiles & royal blue accents */
 
 @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap');
 
@@ -84,13 +82,13 @@ code, .font-mono {
   font-family: 'JetBrains Mono', monospace;
 }
 
-/* ── App Layout Frame ───────────────────────────────────────── */
+/* App Layout Frame */
 .app-container {
   display: flex;
   min-height: 100vh;
 }
 
-/* ── Clean Light Sidebar (Stripe Style) ─────────────────────── */
+/* Clean Light Sidebar */
 .app-sidebar {
   width: var(--sidebar-w);
   background: var(--sidebar-bg);
@@ -244,7 +242,7 @@ code, .font-mono {
   margin-top: 3px;
 }
 
-/* ── Main Canvas & Top Operational Bar ──────────────────────── */
+/* Main Canvas & Top Operational Bar */
 .app-main {
   margin-left: var(--sidebar-w);
   flex: 1;
@@ -350,7 +348,7 @@ code, .font-mono {
   flex: 1;
 }
 
-/* ── Clean White Tiles with Subtle Accent Outlines ──────────── */
+/* Clean White Tiles with Subtle Accent Outlines */
 .tile-clean {
   background: var(--bg-surface);
   border: 1px solid var(--border-light);
@@ -364,7 +362,7 @@ code, .font-mono {
   border-color: #cbd5e1;
 }
 
-/* ── Hero Tile Banner (Clean Modern Slate) ──────────────────── */
+/* Hero Tile Banner (Clean Modern Slate) */
 .hero-tile {
   background: linear-gradient(135deg, #ffffff 0%, #f8fafc 100%);
   border: 1px solid var(--border-light);
@@ -380,7 +378,7 @@ code, .font-mono {
   box-shadow: var(--shadow-card);
 }
 
-/* ── High-Density KPI Cards ─────────────────────────────────── */
+/* High-Density KPI Cards */
 .kpi-row {
   display: grid;
   grid-template-columns: repeat(4, 1fr);
@@ -469,7 +467,7 @@ code, .font-mono {
 .trend-badge.amber { background: var(--warning-bg); color: var(--warning); }
 .trend-badge.blue  { background: var(--info-bg); color: var(--info); }
 
-/* ── Interactive Filter Chips & Command Row ─────────────────── */
+/* Interactive Filter Chips & Command Row */
 .control-bar {
   background: var(--bg-surface);
   border: 1px solid var(--border-light);
@@ -576,7 +574,7 @@ code, .font-mono {
   background: rgba(255, 255, 255, 0.22);
 }
 
-/* ── Buttons ────────────────────────────────────────────────── */
+/* Buttons */
 .btn-action {
   display: inline-flex;
   align-items: center;
@@ -627,7 +625,7 @@ code, .font-mono {
   cursor: not-allowed;
 }
 
-/* ── High-Density Logistics Table ───────────────────────────── */
+/* High-Density Logistics Table */
 .logistics-table-container {
   background: var(--bg-surface);
   border: 1px solid var(--border-light);
@@ -694,7 +692,7 @@ code, .font-mono {
   background: #fffafa;
 }
 
-/* ── Table Cell Special Elements ────────────────────────────── */
+/* Table Cell Special Elements */
 .sku-badge {
   white-space: nowrap;
   display: inline-flex;
@@ -881,7 +879,7 @@ code, .font-mono {
   color: var(--danger);
 }
 
-/* ── Modal / Drawer Styles ─────────────────────────────────── */
+/* Modal / Drawer Styles */
 .modal-overlay {
   position: fixed;
   inset: 0;
@@ -1076,7 +1074,7 @@ code, .font-mono {
   border-top: 1px solid var(--border-light);
 }
 
-/* ── Categories Grid ────────────────────────────────────────── */
+/* Categories Grid */
 .category-pro-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
@@ -1138,7 +1136,7 @@ code, .font-mono {
   border-radius: 12px;
 }
 
-/* ── Toast Alert ────────────────────────────────────────────── */
+/* Toast Alert */
 .toast-banner {
   position: fixed;
   bottom: 24px;
@@ -1160,7 +1158,7 @@ code, .font-mono {
 .toast-banner.success { border-left: 4px solid #10b981; }
 .toast-banner.error   { border-left: 4px solid #ef4444; }
 
-/* ── Animations ─────────────────────────────────────────────── */
+/* Animations */
 @keyframes fadeIn {
   from { opacity: 0; }
   to   { opacity: 1; }
@@ -1171,7 +1169,7 @@ code, .font-mono {
   to   { opacity: 1; transform: translateY(0); }
 }
 
-/* ── Responsive adjustments ─────────────────────────────────── */
+/* Responsive adjustments */
 @media (max-width: 1100px) {
   .kpi-row {
     grid-template-columns: repeat(2, 1fr);
@@ -1207,7 +1205,7 @@ code, .font-mono {
   }
 }
 
-/* ── Forms: inline error + segmented toggle (stock movement dialog) ── */
+/* Forms: inline error + segmented toggle (stock movement dialog) */
 .form-error-pro {
   background: var(--danger-bg);
   border: 1px solid var(--danger-border);
@@ -1241,7 +1239,7 @@ code, .font-mono {
 .segmented-pro button.active { background: var(--brand-blue-subtle); color: var(--brand-blue); }
 .segmented-pro button:disabled { opacity: 0.5; cursor: not-allowed; }
 
-/* ── Simple data table for Bins / Ledger pages ── */
+/* Simple data table for Bins / Ledger pages */
 .util-bar { height: 7px; background: #f1f5f9; border-radius: 4px; overflow: hidden; min-width: 90px; }
 .util-bar > span { display: block; height: 100%; border-radius: 4px; background: var(--success); }
 .util-bar > span.amber { background: var(--warning); }

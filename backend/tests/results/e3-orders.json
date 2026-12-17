@@ -1,0 +1,249 @@
+[
+  {
+    "id": "TC-E3-01",
+    "status": 201,
+    "order_status": "CREATED",
+    "lines": [
+      [
+        "GRO-STA-001",
+        5,
+        0,
+        0
+      ]
+    ],
+    "at": "2026-12-17T19:08:05.672Z"
+  },
+  {
+    "id": "TC-E3-02",
+    "codes": [
+      400,
+      400,
+      400,
+      400,
+      400
+    ],
+    "messages": [
+      "lines must be a list of 1-100 { product_id, quantity }",
+      "Each line needs a valid product_id and a positive whole quantity",
+      "Unknown product 9999",
+      "priority must be a whole number from 1 (low) to 5 (urgent)",
+      "Product 1 appears twice; combine the lines"
+    ],
+    "at": "2026-12-17T19:08:05.679Z"
+  },
+  {
+    "id": "TC-E3-03",
+    "queue": [
+      "Q-URGENT-A",
+      "Q-URGENT-B",
+      "Q-LOW",
+      "Q-LOWEST"
+    ],
+    "processedNext": [
+      "Q-URGENT-A",
+      "PICKING"
+    ],
+    "at": "2026-12-17T19:08:05.722Z"
+  },
+  {
+    "id": "TC-E3-04",
+    "status": "PICKING",
+    "picks": [
+      "B-MLK-1116A:300",
+      "B-MLK-1117B:50"
+    ],
+    "available": [
+      700,
+      700
+    ],
+    "reserved": [
+      0,
+      350
+    ],
+    "sellable": [
+      700,
+      350
+    ],
+    "at": "2026-12-17T19:08:05.763Z"
+  },
+  {
+    "id": "TC-E3-05",
+    "eggs": [
+      "PARTIALLY_FULFILLED",
+      12,
+      8
+    ],
+    "moong": [
+      "BACKORDERED",
+      0,
+      5
+    ],
+    "at": "2026-12-17T19:08:05.784Z"
+  },
+  {
+    "id": "TC-E3-06",
+    "status": 422,
+    "error": "Insufficient free stock: batch B-EGG-1113 in bin COLD-R4 has 12, of which 12 reserved for orders; requested 1",
+    "ledgerUnchanged": true,
+    "at": "2026-12-17T19:08:05.794Z"
+  },
+  {
+    "id": "TC-E3-07",
+    "codes": [
+      200,
+      200,
+      200,
+      200,
+      200
+    ],
+    "allocated": [
+      10,
+      10,
+      10,
+      10,
+      0
+    ],
+    "statuses": [
+      "BACKORDERED",
+      "PICKING",
+      "PICKING",
+      "PICKING",
+      "PICKING"
+    ],
+    "reserved": 40,
+    "available": 40,
+    "at": "2026-12-17T19:08:05.835Z"
+  },
+  {
+    "id": "TC-E3-08",
+    "pick": "PICKING",
+    "pack": "PACKED",
+    "dispatch": [
+      200,
+      "DISPATCHED",
+      350,
+      2
+    ],
+    "ledger": [
+      "STOCK_OUT:-300",
+      "STOCK_OUT:-50"
+    ],
+    "available": [
+      700,
+      350
+    ],
+    "reserved": [
+      350,
+      0
+    ],
+    "at": "2026-12-17T19:08:05.879Z"
+  },
+  {
+    "id": "TC-E3-09",
+    "notPacked": [
+      400,
+      "Order 14 is CREATED; only a PACKED order can be dispatched"
+    ],
+    "secondDispatch": [
+      400,
+      "Order 6 is DISPATCHED; only a PACKED order can be dispatched"
+    ],
+    "ledgerUnchanged": true,
+    "at": "2026-12-17T19:08:05.887Z"
+  },
+  {
+    "id": "TC-E3-10",
+    "status": "PARTIALLY_FULFILLED",
+    "line": [
+      6,
+      4
+    ],
+    "reserved": [
+      10,
+      6
+    ],
+    "at": "2026-12-17T19:08:05.905Z"
+  },
+  {
+    "id": "TC-E3-11",
+    "afterFirstDispatch": [
+      "BACKORDERED",
+      12,
+      8
+    ],
+    "reallocate": "PICKING",
+    "final": [
+      "DISPATCHED",
+      20,
+      0,
+      2
+    ],
+    "at": "2026-12-17T19:08:05.945Z"
+  },
+  {
+    "id": "TC-E3-12",
+    "restock": [
+      201,
+      true,
+      "RETURNED"
+    ],
+    "scrap": [
+      201,
+      null
+    ],
+    "overReturn": [
+      422,
+      "Cannot return 999: line 6 dispatched 350, already returned 8"
+    ],
+    "available": [
+      350,
+      355
+    ],
+    "returned_qty": 8,
+    "at": "2026-12-17T19:08:05.962Z"
+  },
+  {
+    "id": "TC-E3-13",
+    "orderStaffDispatch": 403,
+    "dispatchStaffCreate": 403,
+    "warehousePick": 200,
+    "at": "2026-12-17T19:08:05.974Z"
+  },
+  {
+    "id": "TC-E3-14",
+    "cancel": [
+      200,
+      "CANCELLED"
+    ],
+    "reserved": [
+      0,
+      20,
+      0
+    ],
+    "cancelDispatched": 409,
+    "at": "2026-12-17T19:08:05.998Z"
+  },
+  {
+    "id": "TC-E3-15",
+    "dispatch": [
+      422,
+      "Cannot dispatch batch B-BAN-1116: expired on 2026-12-17",
+      "has correlation_id"
+    ],
+    "orderStatus": "PACKED",
+    "picks": [
+      "PICKED"
+    ],
+    "ledgerUnchanged": true,
+    "at": "2026-12-17T19:08:06.020Z"
+  },
+  {
+    "id": "TC-E3-16",
+    "ledgerRows": 32,
+    "mismatchedBalances": 0,
+    "mismatchedBins": 0,
+    "mismatchedReservations": 0,
+    "negativeOrOverReserved": 0,
+    "at": "2026-12-17T19:08:06.027Z"
+  }
+]

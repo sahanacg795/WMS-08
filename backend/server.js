@@ -5,27 +5,30 @@ const express = require('express');
 const cors = require('cors');
 const { initDatabase, closeDatabase, config: dbConfig } = require('./db/init');
 const { mountEngines, initEngines, describeEngines } = require('./core/registry');
+const { contextMiddleware, current } = require('./core/context');
+const { stats: dbStats } = require('./db/init');
 
 const app = express();
 const PORT = process.env.PORT || 4000;
 
-// ── Middleware ────────────────────────────────────────────────
-app.use(cors({ origin: true, credentials: true }));
+// Middleware
+app.use(cors({ origin: true, credentials: true, exposedHeaders: ['X-Correlation-Id'] }));
+app.use(contextMiddleware); // correlation ID per request (E4 audit)
 app.use(express.json({ limit: '100kb' }));
 
-// ── Engines (E1 Inventory, E2 Transaction & Concurrency) ─────
+// Engines (E1 Inventory, E2 Transaction, E3 Orders, E4 Audit)
 mountEngines(app);
 
-// ── System endpoints ─────────────────────────────────────────
+// System endpoints
 app.get('/api/health', (_req, res) => {
-  res.json({ status: 'ok', timestamp: new Date().toISOString(), engines: describeEngines().map((e) => `${e.id} ${e.name}`) });
+  res.json({ status: 'ok', timestamp: new Date().toISOString(), engines: describeEngines().map((e) => `${e.id} ${e.name}`), db: dbStats() });
 });
 
 app.get('/api/engines', (_req, res) => {
   res.json(describeEngines());
 });
 
-// ── Error handler ────────────────────────────────────────────
+// Error handler
 // Unknown /api routes -> JSON 404
 app.use('/api', (_req, res) => res.status(404).json({ error: 'Not found' }));
 
@@ -33,14 +36,15 @@ app.use('/api', (_req, res) => res.status(404).json({ error: 'Not found' }));
 // without leaking internals (stack traces and SQL stay in the server log).
 app.use((err, _req, res, _next) => {
   if (err.type === 'entity.parse.failed') return res.status(400).json({ error: 'Malformed JSON body' });
+  const correlation_id = current().correlationId;
   if (err.status && err.status < 500) {
-    return res.status(err.status).json({ error: err.message, ...(err.details || {}) });
+    return res.status(err.status).json({ error: err.message, correlation_id, ...(err.details || {}) });
   }
-  console.error('[ERROR]', err.code || '', err.sqlMessage || err.message);
-  res.status(500).json({ error: 'Internal server error' });
+  console.error('[ERROR]', correlation_id, err.code || '', err.sqlMessage || err.message);
+  res.status(500).json({ error: 'Internal server error', correlation_id });
 });
 
-// ── Start (connects to MySQL first) ────────────────────────
+// Start (connects to MySQL first)
 async function start() {
   await initDatabase();
   await initEngines();

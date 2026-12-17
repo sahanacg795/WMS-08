@@ -6,6 +6,9 @@ import Categories from './pages/Categories';
 import Login from './pages/Login';
 import Bins from './pages/Bins';
 import Ledger from './pages/Ledger';
+import Orders from './pages/Orders';
+import Receiving from './pages/Receiving';
+import Reports from './pages/Reports';
 
 export default function App() {
   const [currentUser, setCurrentUser] = useState(() => {
@@ -52,6 +55,12 @@ export default function App() {
         return <Bins currentUser={currentUser} />;
       case 'ledger':
         return <Ledger currentUser={currentUser} />;
+      case 'receiving':
+        return <Receiving currentUser={currentUser} />;
+      case 'orders':
+        return <Orders currentUser={currentUser} />;
+      case 'reports':
+        return <Reports currentUser={currentUser} />;
       case 'inventory':
       default:
         return <Inventory currentUser={currentUser} />;

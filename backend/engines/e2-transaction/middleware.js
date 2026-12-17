@@ -3,6 +3,7 @@
 const { HttpError } = require('../../core/errors');
 const { verifyToken } = require('./auth.service');
 const { can } = require('./roles');
+const { current } = require('../../core/context');
 
 // 401 when there is no valid token. Sets req.user.
 async function requireAuth(req, _res, next) {
@@ -11,6 +12,7 @@ async function requireAuth(req, _res, next) {
     const [scheme, token] = header.split(' ');
     if (scheme !== 'Bearer' || !token) throw new HttpError(401, 'Login required');
     req.user = await verifyToken(token);
+    current().userId = req.user.user_id; // for E4 audit rows of this request
     next();
   } catch (err) {
     next(err);

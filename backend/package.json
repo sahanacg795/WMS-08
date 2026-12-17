@@ -2,12 +2,16 @@
   "name": "wms-mvp-backend",
   "version": "1.0.0",
   "private": true,
+  "engines": {
+    "node": ">=18.0.0"
+  },
   "scripts": {
     "dev": "node server.js",
     "start": "node server.js",
-    "test": "node --test --test-concurrency=1 \"tests/*.test.js\"",
+    "test": "node --test --test-concurrency=1 tests",
     "db:reset": "node scripts/db-reset.js",
-    "seed:generate": "node scripts/generate-seed.js"
+    "seed:generate": "node scripts/generate-seed.js",
+    "kpi": "node scripts/kpi.js"
   },
   "dependencies": {
     "bcryptjs": "^2.4.3",
