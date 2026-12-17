@@ -1,4 +1,4 @@
-# 🏭 Warehouse Management System (WMS) — MVP Edition
+# Warehouse Management System (WMS) - MVP Edition
 
 > **Hubballi Central Logistics & Warehousing Hub**  
 > Serving APMC Amargol, Tarihal Industrial Estate & Gabbur facilities, Karnataka, India.
@@ -7,48 +7,27 @@ A lightweight, cross-platform grocery Warehouse Management System for **Windows,
 
 ---
 
-## 🗺️ 3-Phase Implementation Strategy
+## Engines and sprint status
 
-The project is structured into three progressive, modular phases:
+Four engines from the approved Sprint 1 design, all implemented and integrated (Sprint 3 / Gate 4):
 
-```
-┌─────────────────────────────────┐     ┌─────────────────────────────────┐     ┌─────────────────────────────────┐
-│       PHASE 1 (COMPLETED)       │ ──► │       PHASE 2 (PLANNED)         │ ──► │       PHASE 3 (PLANNED)         │
-│  Core Inventory & Authentication│     │ Inward/Outward Order Movement   │     │ Logistics Analytics & Suppliers │
-└─────────────────────────────────┘     └─────────────────────────────────┘     └─────────────────────────────────┘
- • Operator Auth & Role Reset            • Inbound Purchase Receiving            • Predictive Reorder Engine
- • Standalone SQL Schema & Seeds         • Outbound Sales Dispatch               • Supplier Directory & Scorecards
- • Product SKU Catalog & CRUD            • Atomic Inventory Deductions           • Deep Analytics & Report Exports
- • Category Management                   • Order State Machine                   • Multi-Warehouse Location Routing
- • Real-time Low-Stock Alerts            • Negative Stock Prevention             • Audit Log Ledger
- • Modern Clean Slate UI + SVGs
-```
+| Engine | Owner | What it does | Main API |
+|---|---|---|---|
+| **E1 Inventory** | Srusti S Koliwad | Products, categories, bins, batches, SKU hash index, availability, FEFO, inbound receiving (PO → ASN → GRN), stock/expiry alert rules | `/api/products`, `/api/bins`, `/api/batches`, `/api/stock`, `/api/suppliers`, `/api/purchase-orders`, `/api/asns` |
+| **E2 Transaction & Concurrency** | Kanchana H | Login (bcrypt + JWT), RBAC, the stock ledger: every stock change, row locks in a fixed order, idempotency keys, deadlock retry, reservations | `/api/auth`, `/api/transactions` |
+| **E3 Order & Dispatch** | Sahana C Gunjetti | Customer orders, priority queue, FEFO allocation (reserves stock), pick, pack, dispatch, backorders, returns, cancel | `/api/orders` |
+| **E4 Audit, Reporting & Traceability** | Sahana C Gunjetti | Append-only audit log (DB triggers), correlation IDs, alerts, stock-movement / order / bin reports, requirement traceability | `/api/reports` |
 
-### 🟢 Phase 1: Core Inventory & Auth (Current)
-* **Authentication & RBAC:** Three distinct operator roles (`ADMIN`, `MANAGER`, `STAFF`) with quick 1-click login and a self-service credential recovery tool to reset passwords, usernames, and roles.
-* **Master Inventory Catalog:** Track commodities with SKU code, unit valuation (INR ₹), physical stock, minimum reorder threshold, and warehouse rack/aisle locations.
-* **Grocery-only scope:** 8 grocery categories (Staples & Grains, Pulses & Spices, Edible Oils & Ghee, Dairy & Eggs, Fruits & Vegetables, Beverages, Packaged Foods & Snacks, Frozen Foods).
-* **Grocery fields:** unit of measure, batch/lot number, expiry date, perishable flag and storage type (Ambient / Chilled / Frozen).
-* **Expiry control:** expiring-soon (7 days) and expired alerts on the dashboard, FEFO pick list (`GET /api/products/fefo?q=`), and expired batches cannot be dispatched.
-* **High-Density Operations Dashboard:** Visual inventory health metrics, commodity valuation breakdown bars, warehouse aisle utilization map, and low-stock attention queues.
-* **MySQL 8 Storage:** InnoDB tables with foreign keys, unique constraints and a non-negative stock check; stock movements run in transactions with row locks.
+Order lifecycle: `CREATED → PICKING / PARTIALLY_FULFILLED / BACKORDERED → PACKED → DISPATCHED → RETURNED` (plus `CANCELLED`).
+Purchase order lifecycle: `DRAFT → SENT → PARTIALLY_RECEIVED → RECEIVED → CLOSED`.
 
-### 🟡 Phase 2: Inward/Outward Order Fulfillment (Next)
-* **Inbound (Purchase Orders):** Receiving goods from local farmers and manufacturers; automatically increments bin stock upon arrival.
-* **Outbound (Sales Orders):** Dispatching shipments to retail and distribution centers; verifies stock sufficiency and deducts quantities atomically.
-* **Order Status Pipeline:** `PENDING` ➔ `PROCESSING` ➔ `SHIPPED` ➔ `DELIVERED` (or `CANCELLED`).
-* **Concurrency Protection:** Guardrails to prevent race conditions and negative inventory balances during peak dispatches.
-
-### 🟣 Phase 3: Logistics Analytics & Suppliers (Final)
-* **Supplier Directory:** Partner directory (Tarihal manufacturers, APMC commission agents) with status tracking (`ACTIVE`, `INACTIVE`, `BLOCKED`).
-* **Advanced Visual Analytics:** Historical volume trends, monthly turnover rate, and sector velocity charts.
-* **Data Export:** CSV and PDF ledger export for audit compliance.
+Engine boundaries: E3 never writes stock tables itself; it calls E1 for availability/reservations and E2 for `STOCK_OUT` / `RETURN`, inside its own database transaction, so order state, ledger and audit commit or roll back together.
 
 ---
 
-## 📸 Screenshots
+## Screenshots
 
-Captured from a fresh install (Phase 1, seeded data, signed in as `admin`).
+Captured from a fresh install (Sprint 1–2 screens, seeded data, signed in as `admin`; Sprint 3 receiving, orders and reports screens are in `docs/evidence/ui/`).
 
 ### Operator Sign In
 ![Operator sign-in screen with quick role login](docs/screenshots/01-login.png)
@@ -70,7 +49,7 @@ Captured from a fresh install (Phase 1, seeded data, signed in as `admin`).
 
 ---
 
-## 🔑 Default Login Credentials & Roles
+## Default Login Credentials & Roles
 
 Six roles from the Sprint 1 design. Passwords are stored as bcrypt hashes; login returns a JWT token that every other endpoint requires.
 
@@ -87,7 +66,7 @@ Six roles from the Sprint 1 design. Passwords are stored as bcrypt hashes; login
 
 ---
 
-## 🚀 Quick Start (Runs on Any System)
+## Quick Start (Runs on Any System)
 
 ### Prerequisites
 * **[Node.js 18+](https://nodejs.org/)** (includes npm)
@@ -141,18 +120,19 @@ npm start
 
 ---
 
-## 🗄️ Database & SQL Scripts
+## Database & SQL Scripts
 
 MySQL scripts under [`database/`](./database), following the approved Sprint 1 design (section 4.15, "ledger first"):
 
-* **[`database/schema.sql`](./database/schema.sql):** `users`, `categories`, `products` (master data, **no quantity column**), `bins`, `batches`, `stock_ledger` (immutable, unique `idempotency_key`), `stock_balance` (per product + bin, `CHECK available_qty >= 0`), and the view `v_batch_stock`.
-* **[`database/data.sql`](./database/data.sql):** generated by `npm run seed:generate --prefix backend`: 6 users, 8 categories, 28 bins, 25 products, 26 batches. Opening stock is loaded as `STOCK_IN` ledger rows, and balances are derived from them.
+* **[`database/schema.sql`](./database/schema.sql):** E1/E2 tables `users`, `categories`, `products` (master data, **no quantity column**), `bins`, `batches`, `stock_ledger` (immutable, unique `idempotency_key`), `stock_balance` (per product + bin, `CHECK available_qty >= 0`, `reserved_qty <= available_qty`), `batch_reservations`, the view `v_batch_stock`; receiving `suppliers`, `purchase_orders`, `po_lines`, `asns`, `grns`, `grn_lines`; E3 `customer_orders`, `order_lines`, `pick_lists`, `dispatch_notes`, `order_returns`; E4 `audit_log`, `alerts`.
+* **[`database/audit_triggers.sql`](./database/audit_triggers.sql):** triggers that refuse `UPDATE`/`DELETE` on `audit_log`; installed automatically at start-up.
+* **[`database/data.sql`](./database/data.sql):** generated by `npm run seed:generate --prefix backend`: 6 users, 8 categories, 28 bins, 25 products, 26 batches, 3 suppliers. Opening stock is loaded as `STOCK_IN` ledger rows, and balances are derived from them.
 * **Connection settings:** `backend/.env` (`DB_HOST`, `DB_PORT`, `DB_USER`, `DB_PASSWORD`, `DB_NAME`, `JWT_SECRET`).
 * **Database reset:** `npm run db:reset --prefix backend` drops and rebuilds the database. Needed once if your database was created by the older schema (the backend refuses to start on it and says so).
 
 ---
 
-## 📡 REST API Reference
+## REST API Reference
 
 Base URL `http://localhost:4000/api`. Every endpoint except login and `/api/health` needs `Authorization: Bearer <token>`.
 
@@ -186,18 +166,63 @@ Reads: any logged-in role. Writes: Admin, Manager, Warehouse (batches also Recei
 | `GET` / `POST` / `PUT` / `DELETE` | `/api/bins[/:id]` | Bins (location, zone, storage type, capacity); `current_fill` is read-only |
 | `GET` / `POST` | `/api/batches` | Batches (`?product_id=`, `?include_empty=true`); created empty, stock enters via `STOCK_IN` |
 | `GET` | `/api/stock/availability?product_id=&bin_id=` | Balance + batches in FEFO order |
-| `GET` | `/api/stock/fefo?product_id=&quantity=` | FEFO pick plan (skips expired batches) |
+| `GET` | `/api/stock/fefo?product_id=&quantity=` | FEFO pick plan (skips expired and reserved stock) |
 
-## 🧪 Automated Tests
+### E1 - Inbound receiving, FR4 (`/api/suppliers`, `/api/purchase-orders`, `/api/asns`)
+Reads: any role. Writes: Admin, Manager, Receiving.
+
+| Method | Endpoint | Description |
+|---|---|---|
+| `GET` / `POST` | `/api/suppliers` | Supplier list / add |
+| `GET` / `POST` | `/api/purchase-orders[/:id]` | POs with lines, ASNs and GRNs; `POST { supplier_id, lines: [{ product_id, ordered_qty }] }` → `DRAFT` |
+| `POST` | `/api/purchase-orders/:id/send` · `/close` | `DRAFT → SENT`; close a (partially) received PO |
+| `POST` | `/api/purchase-orders/:id/asn` | `{ expected_date }` advance shipping notice |
+| `POST` | `/api/asns/:id/arrive` | `{ actual_date? }` truck arrived |
+| `POST` | `/api/asns/:id/grn` | `{ lines: [{ po_line_id, accepted_qty, rejected_qty, batch_number, bin_id, expiry_date? }] }` — creates the batch and posts `STOCK_IN` through E2 in one transaction; over-receipt `422`; rejected units raise a `DISCREPANCY` alert |
+
+### E3 - Orders (`/api/orders`)
+| Method | Endpoint | Who | Description |
+|---|---|---|---|
+| `GET` | `/api/orders[?status=]` · `/api/orders/:id` · `/api/orders/queue` | any role | Orders; one order with lines, picks, dispatch notes, returns; waiting queue in priority order |
+| `POST` | `/api/orders` | Admin, Manager, Order | `{ customer_ref, priority 1-5, delivery_date?, lines: [{ product_id, quantity }] }` |
+| `POST` | `/api/orders/process-next` · `/:id/allocate` | Admin, Manager, Order, Warehouse | FEFO allocation from free stock; reserves it; short quantity is backordered. Two workers never get the same order |
+| `POST` | `/api/orders/:id/pick` | Admin, Manager, Warehouse, Dispatch | `{ picks?: [{ pick_id, picked_qty }] }`; short picks release reservation and backorder |
+| `POST` | `/api/orders/:id/pack` · `/dispatch` | Admin, Manager, Dispatch | Dispatch posts one `STOCK_OUT` per pick (consumes the reservation) and a dispatch note |
+| `POST` | `/api/orders/:id/returns` | Admin, Manager, Order, Receiving | `{ line_id, quantity, reason, disposition: RESTOCK\|SCRAP\|HOLD }`; RESTOCK posts `RETURN` |
+| `POST` | `/api/orders/:id/cancel` | Admin, Manager, Order | Releases reserved stock |
+
+### E4 - Reports and audit (`/api/reports`)
+| Method | Endpoint | Who | Description |
+|---|---|---|---|
+| `GET` | `/api/reports/alerts[?status=&type=]` | any role | Low stock, out of stock, expiry soon, expired, receiving discrepancy |
+| `GET` | `/api/reports/summary` · `/stock-movement` · `/order-history` · `/bin-utilisation` | Admin, Manager | Reports (`?from=&to=` dates); order history includes fill rate |
+| `GET` | `/api/reports/audit[?entity_type=&entity_id=&engine=&action=&correlation_id=]` | Admin, Manager | Append-only audit trail |
+| `GET` | `/api/reports/traceability` | Admin, Manager | `docs/traceability.json` with which tests have recorded results |
+
+Every response carries an `X-Correlation-Id` header (send your own to reuse it); error bodies include `correlation_id`, and every audit row written by that request has the same id.
+
+## Automated Tests
 
 ```bash
-npm test --prefix backend
+npm test --prefix backend      # 70 tests: engines, pairwise integration, system/E2E, concurrency
+npm run kpi --prefix backend   # NFR1 latency + NFR2 consistency under concurrent load
 ```
-31 engine-level tests (13 for E1, 18 for E2) run against a separate `<DB_NAME>_test` database that is rebuilt on every run, so your data is untouched. They cover normal, boundary and failure cases, RBAC, idempotency, concurrent dispatches, rollback and the ledger/balance invariant. Each test records what it observed in `backend/tests/results/*.json`.
+Tests run against a separate `<DB_NAME>_test` database that is rebuilt per file, so your data is untouched.
+
+| File | IDs | Covers |
+|---|---|---|
+| `e1-inventory.test.js` | TC-E1-01…13 | Master data, SKU index, availability, FEFO, bins/batches |
+| `e1-receiving.test.js` | TC-E1-14…20 | PO → ASN → GRN, over-receipt, discrepancy alert, E1→E2 stock-in |
+| `e2-transaction.test.js` | TC-E2-01…18 | Auth, RBAC, all transaction types, idempotency, rollback, concurrent dispatch |
+| `e3-orders.test.js` | TC-E3-01…16 | Orders, queue, FEFO allocation, reservations, pick/pack/dispatch, backorder, returns, cancel |
+| `e4-audit.test.js` | TC-E4-01…11 | Audit rows per change, append-only triggers, correlation IDs, alerts, reports |
+| `system.test.js` | TC-SYS-01…05 | End-to-end receive → order → dispatch → return; mixed concurrent load; queue workers; reservation race |
+
+Each test records what it observed in `backend/tests/results/*.json`; `npm run kpi` writes `tests/results/kpi.json`. Defects found by these tests are in [`docs/defect-log.md`](./docs/defect-log.md).
 
 ---
 
-## 📁 Repository Structure
+## Repository Structure
 
 ```
 mvp/
@@ -206,10 +231,10 @@ mvp/
 ├── run.sh                     # macOS / Linux launcher
 ├── package.json               # Root launcher orchestrating API and UI
 ├── README.md                  # User & developer guide
-├── AGENTS.md                  # Autonomous AI Agent context specification
 │
 ├── database/                  # Clean ANSI SQL scripts
-│   ├── schema.sql             # Table definitions (users, categories, products)
+│   ├── schema.sql             # 22 tables + v_batch_stock view (ledger-first design)
+│   ├── audit_triggers.sql     # Makes audit_log append-only
 │   ├── data.sql               # Hubballi seed commodities and default accounts
 │   └── README.md              # Database documentation
 │
@@ -219,10 +244,12 @@ mvp/
 │   ├── db/init.js             # MySQL pool; creates DB, runs schema.sql & data.sql
 │   ├── core/                  # Engine registry + shared error handling
 │   ├── engines/
-│   │   ├── e1-inventory/      # E1: products, categories, bins, batches, SKU hash index, availability, FEFO
-│   │   └── e2-transaction/    # E2: bcrypt/JWT auth, RBAC, ledger transactions with row locks + idempotency
-│   ├── scripts/               # db-reset.js, generate-seed.js
-│   └── tests/                 # node:test suites (TC-E1-xx, TC-E2-xx) + results/
+│   │   ├── e1-inventory/      # E1: products, categories, bins, batches, SKU index, FEFO, receiving, alert rules
+│   │   ├── e2-transaction/    # E2: bcrypt/JWT auth, RBAC, ledger transactions with row locks + idempotency
+│   │   ├── e3-orders/         # E3: orders, priority queue, allocation, pick/pack/dispatch, returns
+│   │   └── e4-audit/          # E4: audit log, alerts, reports, traceability
+│   ├── scripts/               # db-reset.js, generate-seed.js, kpi.js
+│   └── tests/                 # node:test suites (TC-E1/E2/E3/E4/SYS) + results/
 │
 └── frontend/
     ├── vite.config.js         # Vite dev server + proxy configuration
@@ -240,12 +267,33 @@ mvp/
             ├── Login.jsx      # Operator sign-in & credential recovery
             ├── Dashboard.jsx  # High-density terminal command dashboard
             ├── Inventory.jsx  # High-density inventory master & inline stock adjustments
-            └── Categories.jsx # Category sectors & SKU counts
+            ├── Categories.jsx # Category sectors & SKU counts
+            ├── Bins.jsx       # Bins and batches (FEFO)
+            ├── Ledger.jsx     # Stock ledger
+            ├── Receiving.jsx  # PO -> ASN -> GRN (E1)
+            ├── Orders.jsx     # Orders, allocation, pick/pack/dispatch, returns (E3)
+            └── Reports.jsx    # Alerts, reports, audit trail, traceability (E4)
+│
+└── docs/                      # PROJECT_STRUCTURE.md, traceability.json, defect-log.md, evidence/
 ```
 
 ---
 
-## 🛠️ Technical Details & Cross-Platform Guarantee
+## Deployment, rollback and recovery
+
+The artefact runs on one machine (MySQL + Node). No secrets are in Git: copy `backend/.env.example` to `backend/.env` and set your own `DB_PASSWORD` and `JWT_SECRET`.
+
+1. **Before upgrading**, back up the database:
+   `mysqldump -u <user> -p --routines --triggers hubballi_wms > wms-backup-$(date +%F).sql`
+2. **Upgrade:** `git fetch && git checkout <release tag>`, then `npm run install:all` and `npm start`. The backend applies `schema.sql` (new tables only) and the audit triggers at start-up. If it reports an outdated schema, run `npm run db:reset --prefix backend` (this deletes data; restore what you need from the backup).
+3. **Verify:** `GET http://localhost:4000/api/health` lists E1–E4 and `"triggersInstalled": true`; `npm test --prefix backend` passes (uses a separate test database).
+4. **Roll back:** stop the servers, `git checkout <previous tag or commit>` (Gate 3 baseline: `35e8855`), recreate the database from the backup:
+   `mysql -u <user> -p -e "DROP DATABASE hubballi_wms; CREATE DATABASE hubballi_wms"` then `mysql -u <user> -p hubballi_wms < wms-backup-<date>.sql`, and start again.
+5. **Recovery after a crash:** every stock change is one MySQL transaction (ledger, balance, bin fill, reservations and audit together), so InnoDB recovery leaves no half-applied movement. Check with `npm run kpi --prefix backend` on a copy, or compare balances to the ledger with the `invariants()` check in `backend/tests/helpers.js`.
+
+---
+
+## Technical Details & Cross-Platform Guarantee
 
 1. **Why MySQL + `mysql2`?**  
    MySQL is the database specified in the Team 8 design handbook, and InnoDB gives real transactions and row locks for stock movements. The `mysql2` driver is pure JavaScript, so `npm install` still needs no C++ build tools on any OS.

@@ -3,9 +3,12 @@
   "version": "1.0.0",
   "description": "Hubballi Grocery WMS - Node/Express + MySQL backend, React/Vite frontend",
   "private": true,
+  "engines": {
+    "node": ">=18.0.0"
+  },
   "scripts": {
     "install:all": "npm install && npm install --prefix backend && npm install --prefix frontend",
-    "dev": "npx concurrently -n API,UI -c blue.bold,green.bold \"npm run dev --prefix backend\" \"npm run dev --prefix frontend\"",
+    "dev": "concurrently -n API,UI -c blue.bold,green.bold \"npm run dev --prefix backend\" \"npm run dev --prefix frontend\"",
     "start": "npm run dev"
   },
   "devDependencies": {

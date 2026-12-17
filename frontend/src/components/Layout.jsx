@@ -9,7 +9,8 @@ import {
   AnalyticsIcon,
   LocationPinIcon,
   BinIcon,
-  LedgerIcon
+  LedgerIcon,
+  TransferIcon
 } from './Icons';
 import { can } from '../permissions';
 
@@ -19,8 +20,9 @@ const navItems = [
   { key: 'categories', Icon: CategoryIcon,  label: 'Categories',           active: true, countKey: 'categories' },
   { key: 'bins',       Icon: BinIcon,       label: 'Bins & Batches',       active: true, countKey: 'bins' },
   { key: 'ledger',     Icon: LedgerIcon,    label: 'Stock Ledger',         active: true, permission: 'ledger.read' },
-  { key: 'orders',     Icon: OrdersIcon,    label: 'Dispatch & Orders',     active: false, badge: 'Phase 2' },
-  { key: 'reports',    Icon: AnalyticsIcon, label: 'Logistics Analytics',   active: false, badge: 'Phase 3' },
+  { key: 'receiving',  Icon: TransferIcon,  label: 'Inbound Receiving',    active: true },
+  { key: 'orders',     Icon: OrdersIcon,    label: 'Dispatch & Orders',    active: true },
+  { key: 'reports',    Icon: AnalyticsIcon, label: 'Reports & Alerts',     active: true, countKey: 'alerts' },
 ];
 
 const roleColors = {
@@ -42,14 +44,14 @@ export default function Layout({ activePage, onNavigate, currentUser, onLogout, 
   // Live sidebar counts (refreshed whenever the page changes)
   const [counts, setCounts] = useState({});
   useEffect(() => {
-    Promise.all([API.get('/products/stats'), API.get('/categories'), API.get('/bins')])
-      .then(([stats, cats, bins]) => setCounts({ products: stats.data.totalProducts, categories: cats.data.length, bins: bins.data.length }))
+    Promise.all([API.get('/products/stats'), API.get('/categories'), API.get('/bins'), API.get('/reports/alerts?status=OPEN')])
+      .then(([stats, cats, bins, alerts]) => setCounts({ products: stats.data.totalProducts, categories: cats.data.length, bins: bins.data.length, alerts: alerts.data.length }))
       .catch(() => {});
   }, [activePage]);
 
   return (
     <div className="app-container">
-      {/* ── Modern Clean Slate Sidebar ── */}
+      {/* Modern Clean Slate Sidebar */}
       <aside className="app-sidebar">
         <div className="sidebar-header">
           <div className="sidebar-logo">
@@ -97,7 +99,7 @@ export default function Layout({ activePage, onNavigate, currentUser, onLogout, 
         </div>
       </aside>
 
-      {/* ── Main Canvas with Operational Top Bar ── */}
+      {/* Main Canvas with Operational Top Bar */}
       <div className="app-main">
         {/* Top Operational Bar */}
         <header className="top-bar">

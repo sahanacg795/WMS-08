@@ -10,6 +10,14 @@ const fs = require('fs');
 
 const SCHEMA_SQL_PATH = path.join(__dirname, '..', '..', 'database', 'schema.sql');
 const DATA_SQL_PATH = path.join(__dirname, '..', '..', 'database', 'data.sql');
+const TRIGGERS_SQL_PATH = path.join(__dirname, '..', '..', 'database', 'audit_triggers.sql');
+
+// Seconds a statement waits for a row lock before failing with
+// ER_LOCK_WAIT_TIMEOUT (MySQL default is 50 s). Short, so a stuck request
+// fails fast and is retried instead of hanging the API.
+const LOCK_WAIT_TIMEOUT_S = Number(process.env.DB_LOCK_WAIT_TIMEOUT) || 5;
+const RETRYABLE = new Set(['ER_LOCK_DEADLOCK', 'ER_LOCK_WAIT_TIMEOUT']);
+const MAX_ATTEMPTS = 3;
 
 const config = {
   host: process.env.DB_HOST || '127.0.0.1',
@@ -20,6 +28,7 @@ const config = {
 };
 
 let pool = null;
+let triggersInstalled = false;
 
 async function initDatabase() {
   // 1. Create the database if it does not exist (separate connection, no DB selected)
@@ -41,6 +50,7 @@ async function initDatabase() {
     dateStrings: true,        // DATE/DATETIME -> 'YYYY-MM-DD' strings (no timezone shifts)
     timezone: 'local',
   });
+  pool.pool.on('connection', (c) => c.query(`SET SESSION innodb_lock_wait_timeout = ${LOCK_WAIT_TIMEOUT_S}`));
 
   // 3. Refuse to run on a database built by the older (pre-ledger) schema,
   //    where stock lived in products.quantity. `npm run db:reset` rebuilds it.
@@ -58,8 +68,16 @@ async function initDatabase() {
     throw err;
   }
 
-  // 4. Tables
+  // 4. Tables, then the E4 append-only triggers on audit_log
   await pool.query(fs.readFileSync(SCHEMA_SQL_PATH, 'utf-8'));
+  try {
+    await pool.query(fs.readFileSync(TRIGGERS_SQL_PATH, 'utf-8'));
+    triggersInstalled = true;
+  } catch (err) {
+    triggersInstalled = false;
+    console.warn(`  WARNING: audit_log append-only triggers not installed (${err.code}: ${err.sqlMessage || err.message}).`);
+    console.warn('           Run database/audit_triggers.sql as a MySQL admin, or SET GLOBAL log_bin_trust_function_creators = 1.');
+  }
   console.log(`  MySQL connected: ${config.user}@${config.host}:${config.port}/${config.database}`);
 
   // 5. Seed when empty
@@ -72,7 +90,7 @@ async function initDatabase() {
   return pool;
 }
 
-// ── Query helpers ────────────────────────────────────────────
+// Query helpers
 // `conn` is optional: pass the connection from withTransaction() to run
 // inside a transaction; otherwise the pool is used.
 async function getAll(sql, params = [], conn = pool) {
@@ -95,25 +113,45 @@ async function insertAndGetId(sql, params = [], conn = pool) {
   return result.insertId;
 }
 
-// Runs fn(conn) in a single transaction: commits if it resolves,
-// rolls back if it throws. Use for multi-step writes (e.g. orders).
+// Runs fn(conn) in a single transaction: commits if it resolves, rolls
+// back if it throws. A deadlock or lock-wait timeout rolls back and runs
+// fn again (up to MAX_ATTEMPTS), so fn must not have side effects outside
+// the transaction. Used by E1 receiving, E2 transactions and E3 orders.
+//
+// Isolation READ COMMITTED: the engines decide on values they read AFTER
+// taking row locks (balance, reservations, batch stock). Under MySQL's
+// default REPEATABLE READ those plain reads came from the snapshot taken at
+// the transaction's first read, so a stock-out could miss a reservation
+// committed while it waited for the lock and take reserved stock (defect
+// found by KPI-NFR2 run 1; see docs/defect-log.md). READ COMMITTED makes
+// every read see the latest committed data once the lock is held.
 async function withTransaction(fn) {
-  const conn = await pool.getConnection();
-  try {
-    await conn.beginTransaction();
-    const result = await fn(conn);
-    await conn.commit();
-    return result;
-  } catch (err) {
-    await conn.rollback();
-    throw err;
-  } finally {
-    conn.release();
+  for (let attempt = 1; ; attempt++) {
+    const conn = await pool.getConnection();
+    try {
+      await conn.query('SET TRANSACTION ISOLATION LEVEL READ COMMITTED');
+      await conn.beginTransaction();
+      const result = await fn(conn);
+      await conn.commit();
+      return result;
+    } catch (err) {
+      await conn.rollback().catch(() => {});
+      if (RETRYABLE.has(err.code) && attempt < MAX_ATTEMPTS) {
+        retryCount += 1;
+        continue;
+      }
+      throw err;
+    } finally {
+      conn.release();
+    }
   }
 }
+
+let retryCount = 0;
+const stats = () => ({ retries: retryCount, triggersInstalled, lockWaitTimeoutSeconds: LOCK_WAIT_TIMEOUT_S });
 
 async function closeDatabase() {
   if (pool) await pool.end();
 }
 
-module.exports = { initDatabase, closeDatabase, getAll, getOne, runQuery, insertAndGetId, withTransaction, config };
+module.exports = { initDatabase, closeDatabase, getAll, getOne, runQuery, insertAndGetId, withTransaction, config, stats };

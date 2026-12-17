@@ -26,16 +26,16 @@ async function startHarness() {
   const server = await new Promise((resolve) => { const s = app.listen(0, '127.0.0.1', () => resolve(s)); });
   const base = `http://127.0.0.1:${server.address().port}/api`;
 
-  async function api(method, url, body, token, raw) {
+  async function api(method, url, body, token, raw, headers = {}) {
     const res = await fetch(base + url, {
       method,
-      headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+      headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}), ...headers },
       body: raw !== undefined ? raw : body !== undefined ? JSON.stringify(body) : undefined,
     });
     const text = await res.text();
     let data;
     try { data = text ? JSON.parse(text) : null; } catch { data = text; }
-    return { status: res.status, body: data };
+    return { status: res.status, body: data, correlationId: res.headers.get('x-correlation-id') };
   }
 
   const tokens = {};
@@ -53,7 +53,42 @@ async function startHarness() {
     await db.closeDatabase();
   }
 
-  return { api, token, close, db };
+  // Look-ups by business key, so tests do not depend on auto-increment ids
+  async function ids() {
+    const t = await token('manager');
+    const [products, bins, batches] = await Promise.all([
+      api('GET', '/products', undefined, t), api('GET', '/bins', undefined, t), api('GET', '/batches?include_empty=true', undefined, t)]);
+    return {
+      product: (sku) => products.body.find((x) => x.sku === sku).id,
+      bin: (code) => bins.body.find((x) => x.location_code === code).id,
+      batch: (num) => batches.body.find((x) => x.batch_number === num).id,
+    };
+  }
+
+  // NFR2 invariant: ledger, balances, bin fill and reservations all agree
+  async function invariants() {
+    const q = (sql) => db.getAll(sql);
+    const [badBalances, badBins, badReserved, badBatchResv, negative] = await Promise.all([
+      q(`SELECT s.product_id, s.bin_id FROM stock_balance s LEFT JOIN stock_ledger l ON l.product_id = s.product_id AND l.bin_id = s.bin_id
+         GROUP BY s.product_id, s.bin_id, s.available_qty HAVING s.available_qty <> COALESCE(SUM(l.quantity), 0)`),
+      q(`SELECT b.bin_id FROM bins b LEFT JOIN stock_balance s ON s.bin_id = b.bin_id
+         GROUP BY b.bin_id, b.current_fill HAVING b.current_fill <> COALESCE(SUM(s.available_qty), 0)`),
+      q(`SELECT s.product_id, s.bin_id FROM stock_balance s
+         LEFT JOIN (SELECT product_id, bin_id, SUM(pick_qty) AS q FROM pick_lists WHERE status IN ('RESERVED','PICKED') GROUP BY product_id, bin_id) p
+           ON p.product_id = s.product_id AND p.bin_id = s.bin_id
+         WHERE s.reserved_qty <> COALESCE(p.q, 0)`),
+      q(`SELECT r.batch_id, r.bin_id FROM batch_reservations r
+         LEFT JOIN (SELECT batch_id, bin_id, SUM(pick_qty) AS q FROM pick_lists WHERE status IN ('RESERVED','PICKED') GROUP BY batch_id, bin_id) p
+           ON p.batch_id = r.batch_id AND p.bin_id = r.bin_id
+         WHERE r.reserved_qty <> COALESCE(p.q, 0)`),
+      q(`SELECT product_id, bin_id FROM stock_balance WHERE available_qty < 0 OR reserved_qty < 0 OR reserved_qty > available_qty`),
+    ]);
+    const rows = (await db.getOne('SELECT COUNT(*) AS n FROM stock_ledger')).n;
+    return { ledgerRows: rows, mismatchedBalances: badBalances.length, mismatchedBins: badBins.length,
+      mismatchedReservations: badReserved.length + badBatchResv.length, negativeOrOverReserved: negative.length };
+  }
+
+  return { api, token, close, db, ids, invariants };
 }
 
 // Record what a test actually observed (shown in tests/results/*.json)

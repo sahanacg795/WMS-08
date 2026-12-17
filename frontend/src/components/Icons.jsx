@@ -1,6 +1,6 @@
 import React from 'react';
 
-// ── Main Brand Logo: Geometric Warehouse & Logistics Cube ─────
+// Main Brand Logo: Geometric Warehouse & Logistics Cube
 export function BrandLogoSvg({ size = 22, className = '' }) {
   return (
     <svg
@@ -38,7 +38,7 @@ export function BrandLogoSvg({ size = 22, className = '' }) {
   );
 }
 
-// ── Navigation & Common Icons ─────────────────────────────────
+// Navigation & Common Icons
 export function DashboardIcon({ size = 18, color = 'currentColor' }) {
   return (
     <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">

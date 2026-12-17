@@ -12,6 +12,19 @@ const PERMISSIONS = {
   'txn.ADJUSTMENT': ['ADMIN', 'MANAGER', 'WAREHOUSE'],
   'txn.TRANSFER': ['ADMIN', 'MANAGER', 'WAREHOUSE'],
   'txn.RETURN': ['ADMIN', 'MANAGER', 'RECEIVING', 'ORDER'],
+  // FR4 receiving (E1)
+  'receiving.write': ['ADMIN', 'MANAGER', 'RECEIVING'],
+  // E3 orders: Order staff create, Warehouse pick, Dispatch pack and ship
+  'order.create': ['ADMIN', 'MANAGER', 'ORDER'],
+  'order.allocate': ['ADMIN', 'MANAGER', 'ORDER', 'WAREHOUSE'],
+  'order.pick': ['ADMIN', 'MANAGER', 'WAREHOUSE', 'DISPATCH'],
+  'order.pack': ['ADMIN', 'MANAGER', 'DISPATCH'],
+  'order.dispatch': ['ADMIN', 'MANAGER', 'DISPATCH'],
+  'order.return': ['ADMIN', 'MANAGER', 'ORDER', 'RECEIVING'],
+  'order.cancel': ['ADMIN', 'MANAGER', 'ORDER'],
+  // E4 reports and audit (Sprint 1 4.20: Manager views all data and reports)
+  'reports.read': ['ADMIN', 'MANAGER'],
+  'audit.read': ['ADMIN', 'MANAGER'],
 };
 
 function can(role, permission) {

@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import API from '../api/axios';
-import { BrandLogoSvg, ShieldCheckIcon, CheckIcon } from '../components/Icons';
+import { BrandLogoSvg, ShieldCheckIcon, CheckIcon, AlertTriangleIcon } from '../components/Icons';
 
 // Demo accounts for the six Sprint 1 roles (seed: <username> / <username>123)
 const DEMO_ACCOUNTS = [
@@ -230,9 +230,13 @@ export default function Login({ onLoginSuccess }) {
                 borderRadius: '6px',
                 fontSize: '0.78rem',
                 fontWeight: 600,
-                marginBottom: '16px'
+                marginBottom: '16px',
+                display: 'flex',
+                alignItems: 'center',
+                gap: '6px'
               }}>
-                ⚠️ {loginError}
+                <AlertTriangleIcon size={14} color="#dc2626" />
+                <span>{loginError}</span>
               </div>
             )}
 
@@ -367,10 +371,15 @@ export default function Login({ onLoginSuccess }) {
                 borderRadius: '6px',
                 fontSize: '0.76rem',
                 fontWeight: 600,
-                marginBottom: '14px'
+                marginBottom: '14px',
+                display: 'flex',
+                alignItems: 'center',
+                gap: '6px'
               }}>
-                {resetMsg.type === 'success' ? '✓ ' : '⚠️ '}
-                {resetMsg.text}
+                {resetMsg.type === 'success'
+                  ? <CheckIcon size={14} color="#047857" />
+                  : <AlertTriangleIcon size={14} color="#dc2626" />}
+                <span>{resetMsg.text}</span>
               </div>
             )}
 

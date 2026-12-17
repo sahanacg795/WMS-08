@@ -9,8 +9,11 @@
 --     ledger row, by the E2 Transaction engine; never edited directly
 --   * products hold master data only - no quantity column
 --
--- Ownership: E1 Inventory  -> categories, products, bins, batches, stock_balance
+-- Ownership: E1 Inventory  -> categories, products, bins, batches, stock_balance,
+--                             batch_reservations, suppliers, purchase_orders, po_lines, asns, grns, grn_lines
 --            E2 Transaction -> users, stock_ledger
+--            E3 Orders      -> customer_orders, order_lines, pick_lists, dispatch_notes, order_returns
+--            E4 Audit       -> audit_log, alerts
 -- ====================================================================
 
 -- Schema version marker (lets the backend detect an outdated database)
@@ -134,6 +137,237 @@ CREATE TABLE IF NOT EXISTS stock_balance (
   CONSTRAINT chk_balance_reserved CHECK (reserved_qty >= 0)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+-- E1: stock reserved for open pick lists, per batch per bin (written only
+-- through the E1 interface by E3 allocation and E2 dispatch). Lets E2 refuse
+-- a manual stock-out that would take stock already promised to an order.
+CREATE TABLE IF NOT EXISTS batch_reservations (
+  batch_id     INT UNSIGNED NOT NULL,
+  bin_id       INT UNSIGNED NOT NULL,
+  reserved_qty INT NOT NULL DEFAULT 0,
+  PRIMARY KEY (batch_id, bin_id),
+  CONSTRAINT fk_resv_batch FOREIGN KEY (batch_id) REFERENCES batches (batch_id),
+  CONSTRAINT fk_resv_bin FOREIGN KEY (bin_id) REFERENCES bins (bin_id),
+  CONSTRAINT chk_resv_qty CHECK (reserved_qty >= 0)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ====================================================================
+-- FR4 Receiving (E1): suppliers, purchase orders, ASN, GRN
+-- PO states (Sprint 1 4.16): DRAFT -> SENT -> PARTIALLY_RECEIVED -> RECEIVED -> CLOSED
+-- ====================================================================
+CREATE TABLE IF NOT EXISTS suppliers (
+  supplier_id INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  name        VARCHAR(150) NOT NULL,
+  contact     VARCHAR(150),
+  status      ENUM('ACTIVE','INACTIVE','BLOCKED') NOT NULL DEFAULT 'ACTIVE',
+  PRIMARY KEY (supplier_id),
+  UNIQUE KEY uq_suppliers_name (name)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS purchase_orders (
+  po_id       INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  supplier_id INT UNSIGNED NOT NULL,
+  status      ENUM('DRAFT','SENT','PARTIALLY_RECEIVED','RECEIVED','CLOSED') NOT NULL DEFAULT 'DRAFT',
+  notes       VARCHAR(255),
+  created_by  INT UNSIGNED NOT NULL,
+  created_at  DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at  DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (po_id),
+  KEY idx_po_status (status),
+  CONSTRAINT fk_po_supplier FOREIGN KEY (supplier_id) REFERENCES suppliers (supplier_id),
+  CONSTRAINT fk_po_user FOREIGN KEY (created_by) REFERENCES users (user_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS po_lines (
+  line_id      INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  po_id        INT UNSIGNED NOT NULL,
+  product_id   INT UNSIGNED NOT NULL,
+  ordered_qty  INT UNSIGNED NOT NULL,
+  received_qty INT UNSIGNED NOT NULL DEFAULT 0,
+  rejected_qty INT UNSIGNED NOT NULL DEFAULT 0,
+  PRIMARY KEY (line_id),
+  UNIQUE KEY uq_po_line_product (po_id, product_id),
+  CONSTRAINT fk_pol_po FOREIGN KEY (po_id) REFERENCES purchase_orders (po_id) ON DELETE CASCADE,
+  CONSTRAINT fk_pol_product FOREIGN KEY (product_id) REFERENCES products (product_id),
+  CONSTRAINT chk_pol_qty CHECK (ordered_qty > 0 AND received_qty <= ordered_qty)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS asns (
+  asn_id        INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  po_id         INT UNSIGNED NOT NULL,
+  expected_date DATE NOT NULL,
+  actual_date   DATE NULL,
+  status        ENUM('EXPECTED','ARRIVED','RECEIVED') NOT NULL DEFAULT 'EXPECTED',
+  created_at    DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (asn_id),
+  CONSTRAINT fk_asn_po FOREIGN KEY (po_id) REFERENCES purchase_orders (po_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS grns (
+  grn_id            INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  asn_id            INT UNSIGNED NOT NULL,
+  inspected_by      INT UNSIGNED NOT NULL,
+  inspection_result ENUM('ACCEPT','PARTIAL','REJECT') NOT NULL,
+  notes             VARCHAR(255),
+  created_at        DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (grn_id),
+  UNIQUE KEY uq_grn_asn (asn_id),
+  CONSTRAINT fk_grn_asn FOREIGN KEY (asn_id) REFERENCES asns (asn_id),
+  CONSTRAINT fk_grn_user FOREIGN KEY (inspected_by) REFERENCES users (user_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS grn_lines (
+  grn_line_id  INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  grn_id       INT UNSIGNED NOT NULL,
+  po_line_id   INT UNSIGNED NOT NULL,
+  accepted_qty INT UNSIGNED NOT NULL DEFAULT 0,
+  rejected_qty INT UNSIGNED NOT NULL DEFAULT 0,
+  batch_id     INT UNSIGNED NULL,               -- batch created for the accepted quantity
+  ledger_id    BIGINT UNSIGNED NULL,            -- E2 STOCK_IN entry for the accepted quantity
+  PRIMARY KEY (grn_line_id),
+  CONSTRAINT fk_grnl_grn FOREIGN KEY (grn_id) REFERENCES grns (grn_id),
+  CONSTRAINT fk_grnl_pol FOREIGN KEY (po_line_id) REFERENCES po_lines (line_id),
+  CONSTRAINT fk_grnl_batch FOREIGN KEY (batch_id) REFERENCES batches (batch_id),
+  CONSTRAINT fk_grnl_ledger FOREIGN KEY (ledger_id) REFERENCES stock_ledger (ledger_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ====================================================================
+-- E3 Order & Dispatch: customer orders, lines, pick lists, dispatch notes, returns
+-- Order states (Sprint 1 4.16): CREATED -> PICKING | PARTIALLY_FULFILLED | BACKORDERED
+--   -> PACKED -> DISPATCHED -> RETURNED   (+ CANCELLED, documented addition)
+-- ====================================================================
+CREATE TABLE IF NOT EXISTS customer_orders (
+  order_id      INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  customer_ref  VARCHAR(100) NOT NULL,
+  priority      TINYINT UNSIGNED NOT NULL DEFAULT 3,      -- 1 (low) .. 5 (urgent)
+  delivery_date DATE NULL,
+  status        ENUM('CREATED','PICKING','PARTIALLY_FULFILLED','BACKORDERED','PACKED','DISPATCHED','RETURNED','CANCELLED')
+                NOT NULL DEFAULT 'CREATED',
+  created_by    INT UNSIGNED NOT NULL,
+  created_at    DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+  updated_at    DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (order_id),
+  KEY idx_orders_queue (status, priority, created_at),   -- priority queue index
+  CONSTRAINT fk_orders_user FOREIGN KEY (created_by) REFERENCES users (user_id),
+  CONSTRAINT chk_orders_priority CHECK (priority BETWEEN 1 AND 5)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS order_lines (
+  line_id         INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  order_id        INT UNSIGNED NOT NULL,
+  product_id      INT UNSIGNED NOT NULL,
+  requested_qty   INT UNSIGNED NOT NULL,
+  allocated_qty   INT UNSIGNED NOT NULL DEFAULT 0,  -- reserved on open pick lists
+  fulfilled_qty   INT UNSIGNED NOT NULL DEFAULT 0,  -- dispatched
+  backordered_qty INT UNSIGNED NOT NULL DEFAULT 0,
+  returned_qty    INT UNSIGNED NOT NULL DEFAULT 0,
+  PRIMARY KEY (line_id),
+  UNIQUE KEY uq_order_line_product (order_id, product_id),
+  CONSTRAINT fk_ol_order FOREIGN KEY (order_id) REFERENCES customer_orders (order_id),
+  CONSTRAINT fk_ol_product FOREIGN KEY (product_id) REFERENCES products (product_id),
+  CONSTRAINT chk_ol_qty CHECK (requested_qty > 0 AND fulfilled_qty <= requested_qty AND returned_qty <= fulfilled_qty)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS pick_lists (
+  pick_id    INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  order_id   INT UNSIGNED NOT NULL,
+  line_id    INT UNSIGNED NOT NULL,
+  product_id INT UNSIGNED NOT NULL,
+  bin_id     INT UNSIGNED NOT NULL,
+  batch_id   INT UNSIGNED NOT NULL,
+  pick_qty   INT UNSIGNED NOT NULL,
+  status     ENUM('RESERVED','PICKED','DISPATCHED','RELEASED') NOT NULL DEFAULT 'RESERVED',
+  picked_by  INT UNSIGNED NULL,
+  picked_at  DATETIME NULL,
+  ledger_id  BIGINT UNSIGNED NULL,              -- E2 STOCK_OUT entry once dispatched
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (pick_id),
+  KEY idx_pick_order (order_id, status),
+  CONSTRAINT fk_pick_order FOREIGN KEY (order_id) REFERENCES customer_orders (order_id),
+  CONSTRAINT fk_pick_line FOREIGN KEY (line_id) REFERENCES order_lines (line_id),
+  CONSTRAINT fk_pick_batch FOREIGN KEY (batch_id) REFERENCES batches (batch_id),
+  CONSTRAINT fk_pick_bin FOREIGN KEY (bin_id) REFERENCES bins (bin_id),
+  CONSTRAINT fk_pick_user FOREIGN KEY (picked_by) REFERENCES users (user_id),
+  CONSTRAINT fk_pick_ledger FOREIGN KEY (ledger_id) REFERENCES stock_ledger (ledger_id),
+  CONSTRAINT chk_pick_qty CHECK (pick_qty > 0)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS dispatch_notes (
+  dispatch_id   INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  order_id      INT UNSIGNED NOT NULL,
+  dispatched_by INT UNSIGNED NOT NULL,
+  total_units   INT UNSIGNED NOT NULL,
+  dispatched_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (dispatch_id),
+  CONSTRAINT fk_dn_order FOREIGN KEY (order_id) REFERENCES customer_orders (order_id),
+  CONSTRAINT fk_dn_user FOREIGN KEY (dispatched_by) REFERENCES users (user_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS order_returns (
+  return_id   INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  order_id    INT UNSIGNED NOT NULL,
+  line_id     INT UNSIGNED NOT NULL,
+  product_id  INT UNSIGNED NOT NULL,
+  batch_id    INT UNSIGNED NOT NULL,
+  quantity    INT UNSIGNED NOT NULL,
+  reason      VARCHAR(255) NOT NULL,
+  disposition ENUM('RESTOCK','SCRAP','HOLD') NOT NULL,
+  ledger_id   BIGINT UNSIGNED NULL,              -- E2 RETURN entry when restocked
+  created_by  INT UNSIGNED NOT NULL,
+  created_at  DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (return_id),
+  CONSTRAINT fk_ret_order FOREIGN KEY (order_id) REFERENCES customer_orders (order_id),
+  CONSTRAINT fk_ret_line FOREIGN KEY (line_id) REFERENCES order_lines (line_id),
+  CONSTRAINT fk_ret_batch FOREIGN KEY (batch_id) REFERENCES batches (batch_id),
+  CONSTRAINT fk_ret_user FOREIGN KEY (created_by) REFERENCES users (user_id),
+  CONSTRAINT fk_ret_ledger FOREIGN KEY (ledger_id) REFERENCES stock_ledger (ledger_id),
+  CONSTRAINT chk_ret_qty CHECK (quantity > 0)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ====================================================================
+-- E4 Audit, Reporting & Traceability
+-- audit_log is append-only: UPDATE and DELETE are refused by triggers
+-- (database/audit_triggers.sql). correlation_id links every row written
+-- by one API request across engines.
+-- ====================================================================
+CREATE TABLE IF NOT EXISTS audit_log (
+  log_id         BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  engine         ENUM('E1','E2','E3','E4') NOT NULL,
+  entity_type    VARCHAR(40) NOT NULL,
+  entity_id      VARCHAR(50) NULL,
+  action         VARCHAR(40) NOT NULL,
+  old_value      LONGTEXT NULL,                   -- JSON text
+  new_value      LONGTEXT NULL,                   -- JSON text
+  user_id        INT UNSIGNED NULL,
+  correlation_id VARCHAR(64) NULL,
+  created_at     DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+  PRIMARY KEY (log_id),
+  KEY idx_audit_entity (entity_type, entity_id),
+  KEY idx_audit_corr (correlation_id),
+  KEY idx_audit_time (created_at),
+  CONSTRAINT fk_audit_user FOREIGN KEY (user_id) REFERENCES users (user_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- E4 alerts (low stock, out of stock, expiry, receiving discrepancy).
+-- open_key is set while an alert is open, so the same alert is not raised
+-- twice; it is cleared (NULL) when the alert is resolved.
+CREATE TABLE IF NOT EXISTS alerts (
+  alert_id    BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  alert_type  ENUM('LOW_STOCK','OUT_OF_STOCK','EXPIRY_SOON','EXPIRED','DISCREPANCY') NOT NULL,
+  severity    ENUM('INFO','WARNING','CRITICAL') NOT NULL,
+  product_id  INT UNSIGNED NULL,
+  batch_id    INT UNSIGNED NULL,
+  message     VARCHAR(255) NOT NULL,
+  status      ENUM('OPEN','RESOLVED') NOT NULL DEFAULT 'OPEN',
+  open_key    VARCHAR(80) NULL,
+  created_at  DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  resolved_at DATETIME NULL,
+  PRIMARY KEY (alert_id),
+  UNIQUE KEY uq_alert_open (open_key),
+  KEY idx_alert_status (status, alert_type),
+  CONSTRAINT fk_alert_product FOREIGN KEY (product_id) REFERENCES products (product_id),
+  CONSTRAINT fk_alert_batch FOREIGN KEY (batch_id) REFERENCES batches (batch_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 -- E1 read view: stock per batch per bin, derived from the ledger.
 -- Used for FEFO picking and availability (a batch's quantity is never stored
 -- separately, so it can never disagree with the ledger).
@@ -144,4 +378,5 @@ FROM stock_ledger l
 JOIN batches b ON b.batch_id = l.batch_id
 GROUP BY l.batch_id, l.bin_id, b.product_id, b.batch_number, b.manufacture_date, b.expiry_date;
 
-INSERT IGNORE INTO schema_meta (meta_key, meta_value) VALUES ('schema_version', '2-ledger');
+INSERT INTO schema_meta (meta_key, meta_value) VALUES ('schema_version', '3-integrated')
+  ON DUPLICATE KEY UPDATE meta_value = '3-integrated';
