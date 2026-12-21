@@ -1,0 +1,75 @@
+[
+  {
+    "id": "TC-E2-19",
+    "input": "A=10, B=20 in one bin; 8 parallel STOCK_OUT x3 from A",
+    "status200": 3,
+    "status422": 5,
+    "batchA_after": 1,
+    "batchB_after": 20,
+    "at": "2026-12-21T07:33:36.040Z"
+  },
+  {
+    "id": "TC-E2-20",
+    "start": "490/500",
+    "status200": 2,
+    "status422": 3,
+    "end": "500/500",
+    "at": "2026-12-21T07:33:36.077Z"
+  },
+  {
+    "id": "TC-E2-21",
+    "status": 200,
+    "type": "RETURN",
+    "ledgerQuantity": 4,
+    "batch": [
+      140,
+      144
+    ],
+    "binFill": [
+      140,
+      144
+    ],
+    "wrongBin": 400,
+    "at": "2026-12-21T07:33:36.091Z"
+  },
+  {
+    "id": "TC-E2-22",
+    "outcomes": [
+      "fulfilled",
+      "fulfilled"
+    ],
+    "attempts": {
+      "t1": 1,
+      "t2": 2
+    },
+    "retriesRecorded": 1,
+    "at": "2026-12-21T07:33:36.113Z"
+  },
+  {
+    "id": "TC-E2-23",
+    "status": 503,
+    "retryAfter": "1",
+    "cause": "ER_LOCK_WAIT_TIMEOUT",
+    "waited_ms": 9111,
+    "ledgerRows": [
+      35,
+      35
+    ],
+    "retrySameKey": 200,
+    "at": "2026-12-21T07:33:45.241Z"
+  },
+  {
+    "id": "TC-E2-24",
+    "update": "45000",
+    "delete": "45000",
+    "at": "2026-12-21T07:33:45.243Z"
+  },
+  {
+    "id": "TC-E2-25",
+    "requests": 200,
+    "p50_ms": 1.5,
+    "p95_ms": 2.5,
+    "max_ms": 3.7,
+    "at": "2026-12-21T07:33:45.572Z"
+  }
+]

@@ -9,9 +9,12 @@ Environments:
   Node 22, MariaDB 10.11).
 - Final retest on the team Mac's Linux VM (Ubuntu 22.04 arm64, 4 vCPU,
   3.9 GB, Node 22) against **MySQL 8.0.46**, the database the project targets:
-  `npm test` 70/70, system tests 3 runs in a row 5/5, `npm run kpi` NFR1 worst
-  max 59 ms, NFR2 0 mismatches. (An earlier retest on MariaDB 10.6.23 gave the
-  same pass/fail results, NFR1 worst max 109 ms.)
+  `npm test` 77/77 (after the mentor-feedback tests TC-E2-19..25), system
+  tests 5/5 on repeated runs. `npm run kpi` now measures on the Kaggle demo data
+  (990 products + 500 load items): NFR1 worst p95 127 ms / max 163 ms (full
+  product list; stock queries p95 <= 25 ms), NFR2 0 mismatches in 3 runs.
+  Earlier, on the 25-product fixture: worst max 59 ms (MySQL 8.0.46) and 109 ms
+  (MariaDB 10.6.23), same pass/fail results.
 Test databases are `<DB_NAME>_test`, rebuilt per test file.
 
 | ID | Found by | Severity | Engine(s) | Status |
@@ -21,6 +24,9 @@ Test databases are `<DB_NAME>_test`, rebuilt per test file.
 | DEF-S3-03 | TC-SYS-04 | Medium | E3 | Fixed, retested |
 | DEF-S3-04 | KPI-NFR2 run 1 | Critical (breaks NFR2) | db layer / E2 / E3 | Fixed, retested; TC-SYS-05 added |
 | DEF-S3-05 | UI walkthrough (headless Chrome) | Medium | Frontend (E4 Reports page) | Fixed, retested |
+| DEF-S3-06 | AI Mentor review (items 1, 23) | High | E1 interface / E2 | Fixed, retested (TC-E2-19) |
+| DEF-S3-07 | AI Mentor review (item 32) | Low | Frontend (stock movement dialog) | Fixed |
+| DEF-S3-08 | `npm test` on Node 22 | Medium | Build / test script | Fixed, retested |
 
 ---
 
@@ -98,3 +104,33 @@ Test databases are `<DB_NAME>_test`, rebuilt per test file.
 - **Retest:** walkthrough re-run end to end (receiving → order → dispatch →
   every report tab → order-role login): 0 console errors. Screenshots in
   `docs/evidence/ui/`.
+
+## DEF-S3-06 — Batch-quantity check was a plain (non-locking) read
+
+- **Found by:** AI Mentor review (S1 Q8, second S1 Q8/Q9, items 1 and 23).
+- **Observed:** `getBatchStockInBin` summed the batch's ledger rows with a plain
+  `SELECT`, i.e. a consistent read, while the write that it guards came later
+  in the same transaction. The bin row lock taken first serialised E2 writers in
+  practice, but the guard itself did not hold a lock on what it checked.
+- **Fix:** the batch sum and the batch reservation are read with `FOR UPDATE`
+  (same lock order: bins → stock_balance → batch ledger rows).
+- **Retest:** TC-E2-19 (two batches in one bin, 8 parallel dispatches of the
+  same batch → exactly 3 of 8 succeed, other batch untouched); full `npm test`
+  77/77 on MySQL 8.0.46.
+
+## DEF-S3-07 — Retried request that already committed shows an error in the UI
+
+- **Found by:** AI Mentor review (Review prep Q9, item 32).
+- **Observed:** a retry that gets `409` with `original` (the first request had
+  committed) was shown as "Stock movement failed".
+- **Fix:** `StockMovementModal.jsx` treats `409` + `original` as success.
+
+## DEF-S3-08 — `npm test` fails on Node 22
+
+- **Observed:** after the launcher commit `9731197`, `npm test` ran
+  `node --test … tests`; Node 22 treats `tests` as a file and fails with
+  `Cannot find module …/tests` (0 tests run).
+- **Fix:** `node --test --test-concurrency=1` with no path: Node finds
+  `tests/*.test.js` itself on every version and OS.
+- **Retest:** `npm test` 77/77.
+

@@ -10,6 +10,8 @@
 const os = require('os');
 const fs = require('fs');
 const path = require('path');
+// Measure on the Kaggle demo data (database/data.sql), not the small test fixture
+if (!process.env.SEED_SQL_FILE) process.env.SEED_SQL_FILE = path.join(__dirname, '..', '..', 'database', 'data.sql');
 const { startHarness } = require('../tests/helpers');
 
 const RUNS = Number(process.env.KPI_RUNS) || 3;
@@ -36,7 +38,7 @@ async function pool(n, limit, fn) {
   const t = { manager: await h.token('manager'), receiving: await h.token('receiving'), dispatch: await h.token('dispatch'), order: await h.token('order'), warehouse: await h.token('warehouse') };
   const started = Date.now();
 
-  // Workload: 25 seed products + EXTRA_PRODUCTS more, each received through E2
+  // Workload: the Kaggle products + EXTRA_PRODUCTS more, each received through E2
   const bins = (await h.api('GET', '/bins?storage_type=AMBIENT', undefined, t.manager)).body;
   for (const b of bins) await h.db.runQuery('UPDATE bins SET capacity = 1000000 WHERE bin_id = ?', [b.bin_id]); // room for the extra stock
   await pool(EXTRA_PRODUCTS, CONCURRENCY, async (i) => {
