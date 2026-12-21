@@ -37,6 +37,11 @@ app.use('/api', (_req, res) => res.status(404).json({ error: 'Not found' }));
 app.use((err, _req, res, _next) => {
   if (err.type === 'entity.parse.failed') return res.status(400).json({ error: 'Malformed JSON body' });
   const correlation_id = current().correlationId;
+  if (err.status === 503) {
+    // Retries exhausted / pool full: retryable, so say when to come back
+    res.set('Retry-After', String((err.details && err.details.retry_after_seconds) || 1));
+    return res.status(503).json({ error: err.message, correlation_id, ...(err.details || {}) });
+  }
   if (err.status && err.status < 500) {
     return res.status(err.status).json({ error: err.message, correlation_id, ...(err.details || {}) });
   }

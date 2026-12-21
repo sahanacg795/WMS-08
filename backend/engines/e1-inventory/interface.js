@@ -40,8 +40,16 @@ async function applyBalanceChange(conn, productId, binId, delta) {
 const adjustBinFill = (conn, binId, delta) =>
   runQuery('UPDATE bins SET current_fill = current_fill + ? WHERE bin_id = ?', [delta, binId], conn);
 
+// Batch quantity in a bin, read as a LOCKING read (mentor feedback items 1
+// and 23): a plain SELECT is a consistent (snapshot) read, so the value that
+// guards a stock-out could in principle be stale by the time the ledger row
+// is written. FOR UPDATE locks the batch's ledger rows in this bin (index
+// idx_ledger_batch) and returns the latest committed sum, so the check and
+// the write happen under the same locks. E2 already holds the bin row lock
+// (bins -> stock_balance -> batch rows, ascending bin_id), so this adds no
+// new lock-order edge.
 async function getBatchStockInBin(conn, batchId, binId) {
-  const row = await getOne('SELECT COALESCE(SUM(quantity), 0) AS qty FROM stock_ledger WHERE batch_id = ? AND bin_id = ?', [batchId, binId], conn);
+  const row = await getOne('SELECT COALESCE(SUM(quantity), 0) AS qty FROM stock_ledger WHERE batch_id = ? AND bin_id = ? FOR UPDATE', [batchId, binId], conn);
   return Number(row.qty);
 }
 
@@ -50,7 +58,8 @@ async function getBatchStockInBin(conn, batchId, binId) {
 // to an order. stock_balance.reserved_qty is the per-bin total and
 // batch_reservations the per-batch detail; both move together here only.
 async function getBatchReserved(conn, batchId, binId) {
-  const row = await getOne('SELECT reserved_qty FROM batch_reservations WHERE batch_id = ? AND bin_id = ?', [batchId, binId], conn);
+  // Locking read too: the reserved amount guards the stock-out below it.
+  const row = await getOne('SELECT reserved_qty FROM batch_reservations WHERE batch_id = ? AND bin_id = ? FOR UPDATE', [batchId, binId], conn);
   return row ? row.reserved_qty : 0;
 }
 

@@ -94,6 +94,9 @@ export default function StockMovementModal({ product, currentUser, onDone, onClo
       const res = await API.post('/transactions', { ...body, idempotency_key: idemKey });
       onDone(res.data);
     } catch (err) {
+      // A retry of a request that already committed returns 409 with the
+      // original result: that is a success, not an error (mentor item 32).
+      if (err.response?.status === 409 && err.response.data?.original) return onDone(err.response.data.original);
       setError(errorText(err, 'Stock movement failed'));
       setSaving(false);
     }

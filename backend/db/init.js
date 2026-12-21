@@ -7,17 +7,35 @@
 const mysql = require('mysql2/promise');
 const path = require('path');
 const fs = require('fs');
+const crypto = require('crypto');
+const { HttpError } = require('../core/errors');
 
 const SCHEMA_SQL_PATH = path.join(__dirname, '..', '..', 'database', 'schema.sql');
-const DATA_SQL_PATH = path.join(__dirname, '..', '..', 'database', 'data.sql');
+// Seed file loaded into an empty database. Default: database/data.sql, the
+// demo data imported from the Kaggle grocery inventory dataset
+// (scripts/import-kaggle.js). The automated tests set SEED_SQL_FILE to
+// database/test_fixture.sql, a small fixed data set with known quantities.
+const DATA_SQL_PATH = process.env.SEED_SQL_FILE
+  ? path.resolve(process.env.SEED_SQL_FILE)
+  : path.join(__dirname, '..', '..', 'database', 'data.sql');
 const TRIGGERS_SQL_PATH = path.join(__dirname, '..', '..', 'database', 'audit_triggers.sql');
 
 // Seconds a statement waits for a row lock before failing with
 // ER_LOCK_WAIT_TIMEOUT (MySQL default is 50 s). Short, so a stuck request
 // fails fast and is retried instead of hanging the API.
-const LOCK_WAIT_TIMEOUT_S = Number(process.env.DB_LOCK_WAIT_TIMEOUT) || 5;
+const LOCK_WAIT_TIMEOUT_S = Number(process.env.DB_LOCK_WAIT_TIMEOUT) || 3;
 const RETRYABLE = new Set(['ER_LOCK_DEADLOCK', 'ER_LOCK_WAIT_TIMEOUT']);
 const MAX_ATTEMPTS = 3;
+// Full-jitter exponential backoff between retries (mentor items 19, 31, 39):
+// wait random(0, min(CAP, BASE * 2^attempt)) ms, so transactions that just
+// deadlocked do not all retry at the same moment and collide again.
+const BACKOFF_BASE_MS = 25;
+const BACKOFF_CAP_MS = 400;
+// Requests waiting for a free pool connection. Beyond this the pool fails
+// fast (POOL_ENQUEUELIMIT) and the API answers 503 instead of piling up.
+const POOL_QUEUE_LIMIT = 200;
+const backoffMs = (attempt) => Math.floor(Math.random() * Math.min(BACKOFF_CAP_MS, BACKOFF_BASE_MS * 2 ** attempt));
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 const config = {
   host: process.env.DB_HOST || '127.0.0.1',
@@ -30,11 +48,42 @@ const config = {
 let pool = null;
 let triggersInstalled = false;
 
+// Fingerprint of the files a database is built from (tables + seed data).
+// Line endings are normalised so Windows and macOS/Linux checkouts match.
+function dataFingerprint() {
+  const read = (f) => (fs.existsSync(f) ? fs.readFileSync(f, 'utf-8').replace(/\r\n/g, '\n') : '');
+  return crypto.createHash('sha256').update(read(SCHEMA_SQL_PATH)).update('\0').update(read(DATA_SQL_PATH)).digest('hex').slice(0, 16);
+}
+
+// Set DB_AUTO_REBUILD=false in backend/.env to keep an outdated database.
+const AUTO_REBUILD = !/^(0|false|no)$/i.test(process.env.DB_AUTO_REBUILD || '');
+
 async function initDatabase() {
-  // 1. Create the database if it does not exist (separate connection, no DB selected)
+  // 1. Create the database if it does not exist (separate connection, no DB
+  //    selected). If it exists but was built from an older schema.sql or seed
+  //    file (fingerprint differs, or it predates fingerprints), drop it and
+  //    build it again, so the current tables and data are always loaded.
   const admin = await mysql.createConnection({
     host: config.host, port: config.port, user: config.user, password: config.password,
   });
+  const fingerprint = dataFingerprint();
+  const [[{ tables }]] = await admin.query(
+    'SELECT COUNT(*) AS tables FROM information_schema.tables WHERE table_schema = ?', [config.database]);
+  if (tables > 0) {
+    let built = null;
+    try {
+      const [[row]] = await admin.query(`SELECT meta_value FROM \`${config.database}\`.schema_meta WHERE meta_key = 'data_fingerprint'`);
+      built = row ? row.meta_value : null;
+    } catch { /* no schema_meta table: built before fingerprints existed */ }
+    if (built !== fingerprint) {
+      if (AUTO_REBUILD) {
+        console.log(`  Database "${config.database}" was built from older tables/data: dropping it and loading the current schema and seed data...`);
+        await admin.query(`DROP DATABASE \`${config.database}\``);
+      } else {
+        console.warn(`  WARNING: database "${config.database}" was built from older tables/data (DB_AUTO_REBUILD=false). Run "npm run db:reset --prefix backend" to rebuild it.`);
+      }
+    }
+  }
   await admin.query(
     `CREATE DATABASE IF NOT EXISTS \`${config.database}\` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci`
   );
@@ -45,6 +94,7 @@ async function initDatabase() {
     ...config,
     waitForConnections: true,
     connectionLimit: 10,
+    queueLimit: POOL_QUEUE_LIMIT,
     multipleStatements: true, // needed to run the .sql scripts
     decimalNumbers: true,     // DECIMAL -> JS number (not string)
     dateStrings: true,        // DATE/DATETIME -> 'YYYY-MM-DD' strings (no timezone shifts)
@@ -83,9 +133,12 @@ async function initDatabase() {
   // 5. Seed when empty
   const [[{ users }]] = await pool.query('SELECT COUNT(*) AS users FROM users');
   if (users === 0 && fs.existsSync(DATA_SQL_PATH)) {
-    console.log('  Seeding database from database/data.sql...');
+    console.log(`  Seeding database from ${path.relative(path.join(__dirname, '..', '..'), DATA_SQL_PATH)}...`);
     await pool.query(fs.readFileSync(DATA_SQL_PATH, 'utf-8'));
     console.log('  Seeded users, categories, bins, products, batches and opening ledger');
+    await pool.query(
+      "INSERT INTO schema_meta (meta_key, meta_value) VALUES ('data_fingerprint', ?) ON DUPLICATE KEY UPDATE meta_value = VALUES(meta_value)",
+      [fingerprint]);
   }
   return pool;
 }
@@ -127,7 +180,18 @@ async function insertAndGetId(sql, params = [], conn = pool) {
 // every read see the latest committed data once the lock is held.
 async function withTransaction(fn) {
   for (let attempt = 1; ; attempt++) {
-    const conn = await pool.getConnection();
+    let conn;
+    try {
+      conn = await pool.getConnection();
+    } catch (err) {
+      // Pool queue full (queueLimit reached): fail fast with 503
+      if (err.code === 'POOL_ENQUEUELIMIT' || /Queue limit reached/i.test(err.message)) {
+        throw new HttpError(503, 'The warehouse API is overloaded; retry with the same idempotency_key',
+          { retryable: true, retry_after_seconds: 1, cause: 'POOL_QUEUE_FULL' });
+      }
+      throw err;
+    }
+    let failure;
     try {
       await conn.query('SET TRANSACTION ISOLATION LEVEL READ COMMITTED');
       await conn.beginTransaction();
@@ -136,14 +200,22 @@ async function withTransaction(fn) {
       return result;
     } catch (err) {
       await conn.rollback().catch(() => {});
-      if (RETRYABLE.has(err.code) && attempt < MAX_ATTEMPTS) {
-        retryCount += 1;
-        continue;
-      }
-      throw err;
+      failure = err;
     } finally {
       conn.release();
     }
+    if (RETRYABLE.has(failure.code) && attempt < MAX_ATTEMPTS) {
+      retryCount += 1;
+      await sleep(backoffMs(attempt));
+      continue;
+    }
+    if (RETRYABLE.has(failure.code)) {
+      // Still contended after MAX_ATTEMPTS: tell the client to retry later
+      // with the SAME idempotency key (safe: nothing was committed).
+      throw new HttpError(503, 'The warehouse is busy (lock contention); retry with the same idempotency_key',
+        { retryable: true, retry_after_seconds: 1, cause: failure.code });
+    }
+    throw failure;
   }
 }
 
