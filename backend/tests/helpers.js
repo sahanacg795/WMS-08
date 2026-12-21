@@ -8,6 +8,9 @@ require('dotenv').config({ path: path.join(__dirname, '..', '.env') });
 const baseName = process.env.DB_NAME || 'hubballi_wms';
 process.env.DB_NAME = process.env.TEST_DB_NAME || `${baseName}_test`;
 if (!process.env.JWT_SECRET) process.env.JWT_SECRET = 'test-secret';
+// Tests run on the fixed fixture (known quantities), not the Kaggle demo data.
+// scripts/kpi.js sets SEED_SQL_FILE itself to measure on the Kaggle data.
+if (!process.env.SEED_SQL_FILE) process.env.SEED_SQL_FILE = path.join(__dirname, '..', '..', 'database', 'test_fixture.sql');
 
 const mysql = require('mysql2/promise');
 const db = require('../db/init');
@@ -88,7 +91,8 @@ async function startHarness() {
       mismatchedReservations: badReserved.length + badBatchResv.length, negativeOrOverReserved: negative.length };
   }
 
-  return { api, token, close, db, ids, invariants };
+  const serverAddress = () => base;
+  return { api, token, close, db, ids, invariants, serverAddress };
 }
 
 // Record what a test actually observed (shown in tests/results/*.json)
