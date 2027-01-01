@@ -68,7 +68,7 @@ test('TC-E1-05 FR1/NFR1 hash-map SKU lookup: case-insensitive hit, miss, and ind
   assert.equal(newSku.status, 200);
 });
 
-test('TC-E1-06 FR3 availability: balance and batches in FEFO order', async () => {
+test('TC-E1-06 FR5 availability: balance and batches in FEFO order', async () => {
   const milk = await bySku('GRO-DAI-001');
   const r = await h.api('GET', `/stock/availability?product_id=${milk.id}`, undefined, mgr);
   observe('TC-E1-06', { input: `GET /api/stock/availability?product_id=${milk.id}`, available_qty: r.body.available_qty, batches: r.body.batches.map((b) => `${b.batch_number}:${b.qty}`) });
@@ -77,7 +77,7 @@ test('TC-E1-06 FR3 availability: balance and batches in FEFO order', async () =>
   assert.deepEqual(r.body.batches.map((b) => b.batch_number), ['B-MLK-1116A', 'B-MLK-1117B']);
 });
 
-test('TC-E1-07 FR6 FEFO allocation spans batches, earliest expiry first', async () => {
+test('TC-E1-07 FR4 FEFO allocation spans batches, earliest expiry first', async () => {
   const milk = await bySku('GRO-DAI-001');
   const r = await h.api('GET', `/stock/fefo?product_id=${milk.id}&quantity=350`, undefined, mgr);
   observe('TC-E1-07', { input: 'FEFO 350 x Toned Milk', picks: r.body.picks.map((p) => `${p.batch_number}:${p.qty}`), shortfall: r.body.shortfall });
@@ -85,7 +85,7 @@ test('TC-E1-07 FR6 FEFO allocation spans batches, earliest expiry first', async 
   assert.equal(r.body.shortfall, 0);
 });
 
-test('TC-E1-08 FR6 edge case: FEFO never allocates an expired batch', async () => {
+test('TC-E1-08 FR4 edge case: FEFO never allocates an expired batch', async () => {
   const curd = await bySku('GRO-DAI-002');
   const r = await h.api('GET', `/stock/fefo?product_id=${curd.id}&quantity=100`, undefined, mgr);
   observe('TC-E1-08', { input: 'FEFO 100 x Curd (150 expired + 80 fresh)', picks: r.body.picks.map((p) => `${p.batch_number}:${p.qty}`), shortfall: r.body.shortfall, skipped: r.body.skipped_expired.map((b) => b.batch_number) });
@@ -94,7 +94,7 @@ test('TC-E1-08 FR6 edge case: FEFO never allocates an expired batch', async () =
   assert.deepEqual(r.body.skipped_expired.map((b) => b.batch_number), ['B-CRD-1115']);
 });
 
-test('TC-E1-09 FR5 bins: create, capacity below fill rejected, bin with history not deletable', async () => {
+test('TC-E1-09 FR3 bins: create, capacity below fill rejected, bin with history not deletable', async () => {
   const created = await h.api('POST', '/bins', { location_code: 'cold-r9', zone_name: 'Cold Room - Rack 9', storage_type: 'CHILLED', capacity: 500 }, mgr);
   const bins = (await h.api('GET', '/bins', undefined, mgr)).body;
   const r1 = bins.find((b) => b.location_code === 'COLD-R1');
@@ -109,7 +109,7 @@ test('TC-E1-09 FR5 bins: create, capacity below fill rejected, bin with history 
   assert.equal(setFill.status, 400);
 });
 
-test('TC-E1-10 FR6 batch rules: perishable needs expiry, storage must match, no duplicates', async () => {
+test('TC-E1-10 FR4 batch rules: perishable needs expiry, storage must match, no duplicates', async () => {
   const paneer = await bySku('GRO-DAI-003');
   const bins = (await h.api('GET', '/bins', undefined, mgr)).body;
   const cold = bins.find((b) => b.location_code === 'COLD-R3');
@@ -133,7 +133,7 @@ test('TC-E1-11 FR2 failure: product with ledger history cannot be deleted', asyn
   assert.equal(r.status, 409);
 });
 
-test('TC-E1-12 FR3/FR9 low-stock and expiry alerts computed from ledger balances', async () => {
+test('TC-E1-12 FR5 low-stock and expiry alerts computed from ledger balances', async () => {
   const s = (await h.api('GET', '/products/stats', undefined, mgr)).body;
   const low = s.lowStockList.map((p) => p.sku);
   observe('TC-E1-12', { lowStock: s.lowStock, outOfStock: s.outOfStock, expiredBatches: s.expired, expiringSoon: s.expiringSoon, lowStockList: low });
@@ -152,4 +152,27 @@ test('TC-E1-13 FR7 security: E1 endpoints need a token; writes need a master-dat
   assert.equal(noToken.status, 401);
   assert.equal(read.status, 200);
   assert.equal(write.status, 403);
+});
+
+test('TC-E1-21 FR1/NFR1 paging: limit/offset pages join up to the full list; total in X-Total-Count; bad values -> 400', async () => {
+  const t = await h.token('manager');
+  const get = (qs) => h.api('GET', `/products${qs}`, undefined, t);
+  const all = await get('');
+  const pages = [];
+  for (let offset = 0; offset < all.body.length; offset += 7) pages.push(await get(`?limit=7&offset=${offset}`));
+  const past = await get(`?limit=7&offset=${all.body.length}`);
+  const search = await get('?search=rice&limit=1');
+  const searchAll = await get('?search=rice');
+  const soon = await get('?expiry=SOON&limit=1');
+  const soonAll = await get('?expiry=SOON');
+  const bad = [];
+  for (const qs of ['?limit=0', '?limit=-1', '?limit=abc', '?limit=1.5', '?offset=-1']) bad.push((await get(qs)).status);
+  observe('TC-E1-21', { all: all.body.length, totalHeader: all.total, pageSizes: pages.map((p) => p.body.length), pastEnd: past.body.length,
+    searchTotal: search.total, expiryTotal: soon.total, badValues: bad });
+  assert.deepEqual(pages.flatMap((p) => p.body.map((x) => x.id)), all.body.map((x) => x.id));
+  assert.ok([all, past, ...pages].every((p) => p.total === String(all.body.length)));
+  assert.deepEqual(past.body, []);
+  assert.equal(search.total, String(searchAll.body.length));
+  assert.equal(soon.total, String(soonAll.body.length));
+  assert.deepEqual(bad, [400, 400, 400, 400, 400]);
 });

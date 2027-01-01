@@ -161,3 +161,29 @@ test('TC-E2-25 item 4 / NFR1: SKU lookup p95 under 300 ms (200 sequential reques
   assert.ok(p95 < 300, `p95 ${p95} ms`);
 });
 
+test('TC-E2-26 FR8 constraint: the database refuses reserved > on hand; dispatching a fully reserved bin still works', async () => {
+  const pid = ids.rice;
+  const bin = ids.binRice;
+  const before = await h.db.getOne('SELECT available_qty, reserved_qty FROM stock_balance WHERE product_id = ? AND bin_id = ?', [pid, bin]);
+  const attempt = async (sql, params) => { try { await h.db.runQuery(sql, params); return 'accepted'; } catch (e) { return e.code; } };
+  const overReserve = await attempt('UPDATE stock_balance SET reserved_qty = available_qty + 1 WHERE product_id = ? AND bin_id = ?', [pid, bin]);
+  const afterAttempt = await h.db.getOne('SELECT available_qty, reserved_qty FROM stock_balance WHERE product_id = ? AND bin_id = ?', [pid, bin]);
+
+  // Reserve every sellable unit of the product, then ship it: each bin goes from
+  // available = reserved to 0 = 0, the tightest case for the constraint.
+  const stock = (await h.api('GET', `/stock/availability?product_id=${pid}`, undefined, T.manager)).body;
+  const order = (await h.api('POST', '/orders', { customer_ref: 'TC-E2-26', lines: [{ product_id: pid, quantity: stock.sellable_qty }] }, T.manager)).body;
+  const allocated = await h.api('POST', `/orders/${order.order_id}/allocate`, undefined, T.manager);
+  const full = await h.db.getAll('SELECT bin_id FROM stock_balance WHERE product_id = ? AND available_qty > 0 AND reserved_qty = available_qty', [pid]);
+  await h.api('POST', `/orders/${order.order_id}/pick`, undefined, T.warehouse);
+  await h.api('POST', `/orders/${order.order_id}/pack`, undefined, T.dispatch);
+  const shipped = await h.api('POST', `/orders/${order.order_id}/dispatch`, undefined, T.dispatch);
+  const inv = await h.invariants();
+  observe('TC-E2-26', { overReserve, allocate: allocated.status, fullyReservedBins: full.length, dispatch: shipped.status, units: shipped.body.units, invariants: inv });
+  assert.match(overReserve, /CHECK_CONSTRAINT|CONSTRAINT_FAILED/);
+  assert.deepEqual(afterAttempt, before);
+  assert.ok(full.length >= 1);
+  assert.equal(shipped.status, 200, JSON.stringify(shipped.body));
+  assert.equal(shipped.body.units, stock.sellable_qty);
+  assert.equal(inv.mismatchedBalances + inv.mismatchedBins + inv.mismatchedReservations + inv.negativeOrOverReserved, 0);
+});

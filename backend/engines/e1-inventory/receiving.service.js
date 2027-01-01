@@ -1,5 +1,5 @@
 // ====================================================================
-// E1 - Goods receipt (FR4, UC03, UC05): suppliers, purchase orders,
+// E1 - Goods receipt (FR6, UC03, UC05): suppliers, purchase orders,
 // ASNs and GRNs. Sprint 1 4.14: "E1 assigns bin and batch ... E2
 // validates, writes ledger entry, updates balance in one transaction."
 // A GRN is one MySQL transaction: lock PO -> per accepted line create the

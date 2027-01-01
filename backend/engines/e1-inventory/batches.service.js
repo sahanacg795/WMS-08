@@ -1,4 +1,4 @@
-// E1 - Batches (FR6): batch number, manufacture / expiry dates, put-away bin.
+// E1 - Batches (FR4): batch number, manufacture / expiry dates, put-away bin.
 // A batch's quantity is derived from the ledger (v_batch_stock), never stored.
 const { getAll, getOne, insertAndGetId } = require('../../db/init');
 const { HttpError } = require('../../core/errors');
@@ -31,7 +31,7 @@ async function get(id, conn) {
   return batch;
 }
 
-// `conn` lets FR4 receiving create the batch inside its GRN transaction
+// `conn` lets FR6 receiving create the batch inside its GRN transaction
 async function create(body, conn) {
   if (body.quantity !== undefined) {
     throw new HttpError(400, 'A batch is created empty; receive its stock with POST /api/transactions (STOCK_IN)');

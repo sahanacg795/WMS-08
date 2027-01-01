@@ -1,9 +1,10 @@
 // ====================================================================
-// E1 - Products (FR1, FR3): master data only. Stock quantities shown here
+// E1 - Products (FR1, FR5): master data only. Stock quantities shown here
 // are READ from stock_balance / the ledger; they cannot be written here.
 // ====================================================================
 const { getAll, getOne, insertAndGetId, runQuery } = require('../../db/init');
 const { HttpError } = require('../../core/errors');
+const { parsePage } = require('../../core/pagination');
 const audit = require('../e4-audit/audit.service');
 const { skuIndex, normalise } = require('./sku-index');
 const { UNITS, STORAGE_TYPES, EXPIRY_ALERT_DAYS, isPositiveInt } = require('./constants');
@@ -45,10 +46,8 @@ const PRODUCT_SELECT = `
 const STOCK_FIELDS = ['quantity', 'available_qty', 'reserved_qty'];
 const SKU_RE = /^[A-Z0-9][A-Z0-9-]{2,49}$/;
 
-async function list({ search, category_id, storage_type, expiry, sku } = {}) {
-  if (sku !== undefined) return getBySku(sku); // Sprint 1 API: GET /api/products?sku=...
-
-  let sql = `${PRODUCT_SELECT} WHERE 1=1`;
+function buildFilter({ search, category_id, storage_type, expiry }) {
+  let sql = ' WHERE 1=1';
   const params = [];
   if (search) {
     sql += ' AND (p.name LIKE ? OR p.sku LIKE ?)';
@@ -58,8 +57,34 @@ async function list({ search, category_id, storage_type, expiry, sku } = {}) {
   if (storage_type) { sql += ' AND p.storage_type = ?'; params.push(String(storage_type).toUpperCase()); }
   if (expiry === 'EXPIRED') sql += ' AND bs.next_expiry < CURDATE()';
   if (expiry === 'SOON') sql += ` AND bs.next_expiry BETWEEN CURDATE() AND DATE_ADD(CURDATE(), INTERVAL ${EXPIRY_ALERT_DAYS} DAY)`;
-  sql += expiry ? ' ORDER BY bs.next_expiry ASC' : ' ORDER BY p.name ASC';
-  return getAll(sql, params);
+  return { sql, params };
+}
+
+// product_id breaks ties, so a row cannot move between two pages
+const orderBy = (expiry) => (expiry ? ' ORDER BY bs.next_expiry ASC, p.product_id' : ' ORDER BY p.name ASC, p.product_id');
+
+async function list(query = {}) {
+  const { sql, params } = buildFilter(query);
+  return getAll(`${PRODUCT_SELECT}${sql}${orderBy(query.expiry)}`, params);
+}
+
+// GET /api/products: everything, or one page with ?limit=&offset=
+async function listPage(query = {}) {
+  const page = parsePage(query);
+  if (!page) {
+    const rows = await list(query);
+    return { rows, total: rows.length };
+  }
+  const { sql, params } = buildFilter(query);
+  // Only the expiry filter needs the derived stock columns to count rows
+  const countSql = query.expiry
+    ? `SELECT COUNT(*) AS n FROM (${PRODUCT_SELECT}${sql}) AS matching`
+    : `SELECT COUNT(*) AS n FROM products p${sql}`;
+  const [rows, count] = await Promise.all([
+    getAll(`${PRODUCT_SELECT}${sql}${orderBy(query.expiry)} LIMIT ? OFFSET ?`, [...params, page.limit, page.offset]),
+    getOne(countSql, params),
+  ]);
+  return { rows, total: count.n };
 }
 
 async function get(id) {
@@ -230,4 +255,4 @@ async function stats() {
   };
 }
 
-module.exports = { list, get, getBySku, create, update, remove, stats };
+module.exports = { list, listPage, get, getBySku, create, update, remove, stats };

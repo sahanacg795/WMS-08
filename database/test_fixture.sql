@@ -28,7 +28,7 @@ INSERT INTO categories (category_id, name, description) VALUES
 (7, 'Packaged Foods & Snacks', 'Biscuits, namkeen, noodles, ready-to-eat'),
 (8, 'Frozen Foods', 'Frozen peas, sweet corn & frozen snacks');
 
--- 2b. Suppliers (FR4 receiving)
+-- 2b. Suppliers (FR6 receiving)
 INSERT INTO suppliers (supplier_id, name, contact) VALUES
 (1, 'Hubballi APMC Traders', 'apmc-traders@example.in'),
 (2, 'Dharwad Dairy Co-operative', 'dairy-coop@example.in'),

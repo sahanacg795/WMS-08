@@ -67,7 +67,7 @@ CREATE TABLE IF NOT EXISTS products (
     REFERENCES categories (category_id) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
--- E1: warehouse bins (FR5). One warehouse, many bins.
+-- E1: warehouse bins (FR3). One warehouse, many bins.
 CREATE TABLE IF NOT EXISTS bins (
   bin_id        INT UNSIGNED NOT NULL AUTO_INCREMENT,
   location_code VARCHAR(30)  NOT NULL,
@@ -80,7 +80,7 @@ CREATE TABLE IF NOT EXISTS bins (
   CONSTRAINT chk_bins_fill CHECK (current_fill <= capacity)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
--- E1: batches for FIFO/FEFO (FR6). A batch belongs to one product and is put away in one bin.
+-- E1: batches for FIFO/FEFO (FR4). A batch belongs to one product and is put away in one bin.
 CREATE TABLE IF NOT EXISTS batches (
   batch_id         INT UNSIGNED NOT NULL AUTO_INCREMENT,
   product_id       INT UNSIGNED NOT NULL,
@@ -122,7 +122,7 @@ CREATE TABLE IF NOT EXISTS stock_ledger (
   CONSTRAINT chk_ledger_qty CHECK (quantity <> 0)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
--- E1-owned balance view, written only by E2 inside the ledger transaction (FR3)
+-- E1-owned balance view, written only by E2 inside the ledger transaction (FR5)
 CREATE TABLE IF NOT EXISTS stock_balance (
   product_id    INT UNSIGNED NOT NULL,
   bin_id        INT UNSIGNED NOT NULL,
@@ -134,7 +134,8 @@ CREATE TABLE IF NOT EXISTS stock_balance (
   CONSTRAINT fk_balance_product FOREIGN KEY (product_id) REFERENCES products (product_id),
   CONSTRAINT fk_balance_bin FOREIGN KEY (bin_id) REFERENCES bins (bin_id),
   CONSTRAINT chk_balance_available CHECK (available_qty >= 0),
-  CONSTRAINT chk_balance_reserved CHECK (reserved_qty >= 0)
+  CONSTRAINT chk_balance_reserved CHECK (reserved_qty >= 0),
+  CONSTRAINT chk_balance_reserved_max CHECK (reserved_qty <= available_qty)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- E1: stock reserved for open pick lists, per batch per bin (written only
@@ -151,7 +152,7 @@ CREATE TABLE IF NOT EXISTS batch_reservations (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- ====================================================================
--- FR4 Receiving (E1): suppliers, purchase orders, ASN, GRN
+-- FR6 Receiving (E1): suppliers, purchase orders, ASN, GRN
 -- PO states (Sprint 1 4.16): DRAFT -> SENT -> PARTIALLY_RECEIVED -> RECEIVED -> CLOSED
 -- ====================================================================
 CREATE TABLE IF NOT EXISTS suppliers (

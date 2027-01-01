@@ -127,7 +127,7 @@ Test databases are `<DB_NAME>_test`, rebuilt per test file.
 
 ## DEF-S3-08 — `npm test` fails on Node 22
 
-- **Observed:** after the launcher commit `9731197`, `npm test` ran
+- **Observed:** after the launcher commit `75af1ac`, `npm test` ran
   `node --test … tests`; Node 22 treats `tests` as a file and fails with
   `Cannot find module …/tests` (0 tests run).
 - **Fix:** `node --test --test-concurrency=1` with no path: Node finds
