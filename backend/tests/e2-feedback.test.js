@@ -32,8 +32,10 @@ const binFill = async (binId) => (await h.db.getOne('SELECT current_fill, capaci
 const ledgerCount = async () => (await h.db.getOne('SELECT COUNT(*) AS n FROM stock_ledger')).n;
 
 async function newBatch(number, binId) {
-  const r = await h.api('POST', '/batches', { product_id: ids.rice, bin_id: binId, batch_number: number,
-    manufacture_date: '2026-11-01', expiry_date: '2027-11-01' }, T.receiving);
+  const r = await h.api('POST', '/batches', {
+    product_id: ids.rice, bin_id: binId, batch_number: number,
+    manufacture_date: '2026-11-01', expiry_date: '2027-11-01'
+  }, T.receiving);
   assert.equal(r.status, 201, JSON.stringify(r.body));
   return r.body.id ?? r.body.batch_id;
 }
@@ -50,8 +52,10 @@ test('TC-E2-19 items 1,2,23: two batches in one bin, parallel dispatch of the sa
   const codes = results.map((r) => r.status);
   const a = await batchQty(ids.bA, ids.spareDry);
   const b = await batchQty(ids.bB, ids.spareDry);
-  observe('TC-E2-19', { input: 'A=10, B=20 in one bin; 8 parallel STOCK_OUT x3 from A', status200: codes.filter((c) => c === 200).length,
-    status422: codes.filter((c) => c === 422).length, batchA_after: a, batchB_after: b });
+  observe('TC-E2-19', {
+    input: 'A=10, B=20 in one bin; 8 parallel STOCK_OUT x3 from A', status200: codes.filter((c) => c === 200).length,
+    status422: codes.filter((c) => c === 422).length, batchA_after: a, batchB_after: b
+  });
   assert.equal(codes.filter((c) => c === 200).length, 3);
   assert.equal(codes.filter((c) => c === 422).length, 5);
   assert.equal(a, 1);
@@ -79,8 +83,10 @@ test('TC-E2-21 item 4: RETURN movement adds to the batch home bin; RETURN to ano
   const fillBefore = (await binFill(ids.binRice)).current_fill;
   const ok = await txn({ type: 'RETURN', product_id: ids.rice, bin_id: ids.binRice, batch_id: ids.bRice, quantity: 4, reason: 'customer return', idempotency_key: key('ret') }, 'receiving');
   const wrong = await txn({ type: 'RETURN', product_id: ids.rice, bin_id: ids.spareDry, batch_id: ids.bRice, quantity: 4, idempotency_key: key('ret-bad') }, 'receiving');
-  observe('TC-E2-21', { status: ok.status, type: ok.body.type, ledgerQuantity: ok.body.quantity, batch: [before, await batchQty(ids.bRice, ids.binRice)],
-    binFill: [fillBefore, (await binFill(ids.binRice)).current_fill], wrongBin: wrong.status });
+  observe('TC-E2-21', {
+    status: ok.status, type: ok.body.type, ledgerQuantity: ok.body.quantity, batch: [before, await batchQty(ids.bRice, ids.binRice)],
+    binFill: [fillBefore, (await binFill(ids.binRice)).current_fill], wrongBin: wrong.status
+  });
   assert.equal(ok.status, 200, JSON.stringify(ok.body));
   assert.equal(ok.body.type, 'RETURN');
   assert.equal(ok.body.quantity, 4);
@@ -165,7 +171,7 @@ test('TC-E2-26 FR8 constraint: the database refuses reserved > on hand; dispatch
   const pid = ids.rice;
   const bin = ids.binRice;
   const before = await h.db.getOne('SELECT available_qty, reserved_qty FROM stock_balance WHERE product_id = ? AND bin_id = ?', [pid, bin]);
-  const attempt = async (sql, params) => { try { await h.db.runQuery(sql, params); return 'accepted'; } catch (e) { return e.code; } };
+  const attempt = async (sql, params) => { try { await h.db.runQuery(sql, params); return 'accepted'; } catch (e) { return e.sqlMessage; } };
   const overReserve = await attempt('UPDATE stock_balance SET reserved_qty = available_qty + 1 WHERE product_id = ? AND bin_id = ?', [pid, bin]);
   const afterAttempt = await h.db.getOne('SELECT available_qty, reserved_qty FROM stock_balance WHERE product_id = ? AND bin_id = ?', [pid, bin]);
 
@@ -180,7 +186,7 @@ test('TC-E2-26 FR8 constraint: the database refuses reserved > on hand; dispatch
   const shipped = await h.api('POST', `/orders/${order.order_id}/dispatch`, undefined, T.dispatch);
   const inv = await h.invariants();
   observe('TC-E2-26', { overReserve, allocate: allocated.status, fullyReservedBins: full.length, dispatch: shipped.status, units: shipped.body.units, invariants: inv });
-  assert.match(overReserve, /CHECK_CONSTRAINT|CONSTRAINT_FAILED/);
+  assert.match(overReserve, /chk_balance_reserved_max/);
   assert.deepEqual(afterAttempt, before);
   assert.ok(full.length >= 1);
   assert.equal(shipped.status, 200, JSON.stringify(shipped.body));
