@@ -3,7 +3,7 @@ import API from '../api/axios';
 import { can } from '../permissions';
 import { PlusIcon } from '../components/Icons';
 
-// FR4 inbound receiving (E1): Purchase Order -> ASN -> arrival -> GRN.
+// FR6 inbound receiving (E1): Purchase Order -> ASN -> arrival -> GRN.
 // The GRN creates the batch and posts STOCK_IN through E2 in one transaction;
 // rejected units raise an E4 discrepancy alert.
 const PO_COLOR = { DRAFT: 'amber', SENT: 'amber', PARTIALLY_RECEIVED: 'amber', RECEIVED: 'green', CLOSED: 'green' };

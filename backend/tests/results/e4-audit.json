@@ -4,14 +4,14 @@
     "ledger": 5,
     "audit": 5,
     "missing": 0,
-    "at": "2026-12-17T19:08:06.944Z"
+    "at": "2027-01-01T21:47:21.175Z"
   },
   {
     "id": "TC-E4-02",
     "update": "audit_log is append-only: UPDATE is not allowed",
     "delete": "audit_log is append-only: DELETE is not allowed",
     "triggersInstalled": true,
-    "at": "2026-12-17T19:08:06.946Z"
+    "at": "2027-01-01T21:47:21.178Z"
   },
   {
     "id": "TC-E4-03",
@@ -25,14 +25,14 @@
     "users": [
       "dispatch"
     ],
-    "at": "2026-12-17T19:08:06.984Z"
+    "at": "2027-01-01T21:47:21.227Z"
   },
   {
     "id": "TC-E4-04",
     "status": 422,
     "bodyCorrelation": "TC-E4-04-rejected-0001",
     "auditRows": 0,
-    "at": "2026-12-17T19:08:06.988Z"
+    "at": "2027-01-01T21:47:21.232Z"
   },
   {
     "id": "TC-E4-05",
@@ -48,7 +48,7 @@
     },
     "badDate": 400,
     "reversedRange": 400,
-    "at": "2026-12-17T19:08:06.994Z"
+    "at": "2027-01-01T21:47:21.238Z"
   },
   {
     "id": "TC-E4-06",
@@ -65,7 +65,7 @@
       4279,
       4279
     ],
-    "at": "2026-12-17T19:08:06.999Z"
+    "at": "2027-01-01T21:47:21.243Z"
   },
   {
     "id": "TC-E4-07",
@@ -74,7 +74,7 @@
     "lowStockAlertsCreated": 1,
     "openAfterRestock": 0,
     "lastStatus": "RESOLVED",
-    "at": "2026-12-17T19:08:07.029Z"
+    "at": "2027-01-01T21:47:21.304Z"
   },
   {
     "id": "TC-E4-08",
@@ -93,7 +93,7 @@
     "OUT_OF_STOCK": [
       "GRO-PUL-002"
     ],
-    "at": "2026-12-17T19:08:07.036Z"
+    "at": "2027-01-01T21:47:21.321Z"
   },
   {
     "id": "TC-E4-09",
@@ -103,14 +103,14 @@
     "adminAudit": 200,
     "dispatchAlerts": 200,
     "noToken": 401,
-    "at": "2026-12-17T19:08:07.050Z"
+    "at": "2027-01-01T21:47:21.346Z"
   },
   {
     "id": "TC-E4-10",
     "failed": "{\"identifier\":\"order\"}",
     "success": "{\"role\":\"DISPATCH\"}",
     "passwordStored": false,
-    "at": "2026-12-17T19:08:07.126Z"
+    "at": "2027-01-01T21:47:21.422Z"
   },
   {
     "id": "TC-E4-11",
@@ -125,6 +125,7 @@
       "FR7",
       "FR8",
       "FR9",
+      "Reports",
       "UC01",
       "UC03",
       "UC05",
@@ -136,6 +137,36 @@
       "NFR2"
     ],
     "missingFields": [],
-    "at": "2026-12-17T19:08:07.128Z"
+    "at": "2027-01-01T21:47:21.425Z"
+  },
+  {
+    "id": "TC-E4-12",
+    "movements": 38,
+    "page": 5,
+    "total": "38",
+    "orders": 1,
+    "orderPage": 1,
+    "joined": {
+      "ledger": {
+        "total": 38,
+        "same": true
+      },
+      "audit": {
+        "total": 39,
+        "same": true
+      },
+      "alerts": {
+        "total": 12,
+        "same": true
+      }
+    },
+    "badLimit": 400,
+    "at": "2027-01-01T21:47:21.492Z"
+  },
+  {
+    "id": "TC-E4-13",
+    "served": 60,
+    "documented": 60,
+    "at": "2027-01-01T21:47:21.493Z"
   }
 ]

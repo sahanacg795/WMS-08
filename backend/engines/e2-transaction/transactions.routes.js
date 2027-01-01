@@ -1,5 +1,6 @@
 const { Router } = require('express');
 const { wrap } = require('../../core/errors');
+const { sendPage } = require('../../core/pagination');
 const txn = require('./transactions.service');
 const { requireAuth, requirePermission } = require('./middleware');
 
@@ -14,7 +15,7 @@ router.post('/', wrap(async (req, res) => {
 }));
 
 // Ledger (read-only; rows are never updated or deleted)
-router.get('/', requirePermission('ledger.read'), wrap(async (req, res) => res.json(await txn.listLedger(req.query))));
+router.get('/', requirePermission('ledger.read'), wrap(async (req, res) => sendPage(res, await txn.listLedger(req.query))));
 router.get('/:id', requirePermission('ledger.read'), wrap(async (req, res) => res.json(await txn.getLedgerEntry(req.params.id))));
 
 module.exports = router;

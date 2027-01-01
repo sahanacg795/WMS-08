@@ -59,7 +59,7 @@ function buildSeedSql({ header, categories, suppliers, bins, products }) {
     }
   });
 
-  lines.push('-- 2b. Suppliers (FR4 receiving)');
+  lines.push('-- 2b. Suppliers (FR6 receiving)');
   lines.push('INSERT INTO suppliers (supplier_id, name, contact) VALUES');
   lines.push(suppliers.map(([n, c], i) => `(${i + 1}, ${q(n)}, ${q(c)})`).join(',\n') + ';\n');
 

@@ -5,7 +5,8 @@
 // together with the change it describes. The correlation_id and user come
 // from the request context (core/context.js).
 // ====================================================================
-const { getAll, runQuery } = require('../../db/init');
+const { getAll, runQuery, getOne } = require('../../db/init');
+const { parsePage } = require('../../core/pagination');
 const { current } = require('../../core/context');
 
 const ENGINES = new Set(['E1', 'E2', 'E3', 'E4']);
@@ -29,19 +30,22 @@ const parse = (row) => ({
   new_value: row.new_value ? JSON.parse(row.new_value) : null,
 });
 
-async function query({ entity_type, entity_id, engine, action, correlation_id, from, to, limit } = {}) {
-  let sql = `SELECT a.*, u.username FROM audit_log a LEFT JOIN users u ON u.user_id = a.user_id WHERE 1=1`;
+async function query({ entity_type, entity_id, engine, action, correlation_id, from, to, limit, offset } = {}) {
+  const page = parsePage({ limit, offset }, { max: 1000, always: true });
+  let where = ' WHERE 1=1';
   const params = [];
-  if (entity_type) { sql += ' AND a.entity_type = ?'; params.push(String(entity_type).toUpperCase()); }
-  if (entity_id) { sql += ' AND a.entity_id = ?'; params.push(String(entity_id)); }
-  if (engine) { sql += ' AND a.engine = ?'; params.push(String(engine).toUpperCase()); }
-  if (action) { sql += ' AND a.action = ?'; params.push(String(action).toUpperCase()); }
-  if (correlation_id) { sql += ' AND a.correlation_id = ?'; params.push(String(correlation_id)); }
-  if (from) { sql += ' AND a.created_at >= ?'; params.push(from); }
-  if (to) { sql += ' AND a.created_at < DATE_ADD(?, INTERVAL 1 DAY)'; params.push(to); }
-  sql += ' ORDER BY a.log_id DESC LIMIT ?';
-  params.push(Math.min(Math.max(Number(limit) || 100, 1), 1000));
-  return (await getAll(sql, params)).map(parse);
+  if (entity_type) { where += ' AND a.entity_type = ?'; params.push(String(entity_type).toUpperCase()); }
+  if (entity_id) { where += ' AND a.entity_id = ?'; params.push(String(entity_id)); }
+  if (engine) { where += ' AND a.engine = ?'; params.push(String(engine).toUpperCase()); }
+  if (action) { where += ' AND a.action = ?'; params.push(String(action).toUpperCase()); }
+  if (correlation_id) { where += ' AND a.correlation_id = ?'; params.push(String(correlation_id)); }
+  if (from) { where += ' AND a.created_at >= ?'; params.push(from); }
+  if (to) { where += ' AND a.created_at < DATE_ADD(?, INTERVAL 1 DAY)'; params.push(to); }
+  const total = (await getOne(`SELECT COUNT(*) AS n FROM audit_log a${where}`, params)).n;
+  const rows = await getAll(
+    `SELECT a.*, u.username FROM audit_log a LEFT JOIN users u ON u.user_id = a.user_id${where}
+     ORDER BY a.log_id DESC LIMIT ? OFFSET ?`, [...params, page.limit, page.offset]);
+  return { rows: rows.map(parse), total };
 }
 
 module.exports = { record, query };

@@ -12,7 +12,7 @@ const PERMISSIONS = {
   'txn.ADJUSTMENT': ['ADMIN', 'MANAGER', 'WAREHOUSE'],
   'txn.TRANSFER': ['ADMIN', 'MANAGER', 'WAREHOUSE'],
   'txn.RETURN': ['ADMIN', 'MANAGER', 'RECEIVING', 'ORDER'],
-  // FR4 receiving (E1)
+  // FR6 receiving (E1)
   'receiving.write': ['ADMIN', 'MANAGER', 'RECEIVING'],
   // E3 orders: Order staff create, Warehouse pick, Dispatch pack and ship
   'order.create': ['ADMIN', 'MANAGER', 'ORDER'],

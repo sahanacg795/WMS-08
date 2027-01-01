@@ -31,7 +31,7 @@ INSERT INTO categories (category_id, name, description) VALUES
 (6, 'Oils & Fats', 'Imported from the Kaggle grocery inventory dataset (77 items)'),
 (7, 'Seafood', 'Imported from the Kaggle grocery inventory dataset (90 items)');
 
--- 2b. Suppliers (FR4 receiving)
+-- 2b. Suppliers (FR6 receiving)
 INSERT INTO suppliers (supplier_id, name, contact) VALUES
 (1, 'Abata', 'abata@supplier.example'),
 (2, 'Abatz', 'abatz@supplier.example'),

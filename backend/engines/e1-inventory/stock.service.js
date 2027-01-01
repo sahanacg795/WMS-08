@@ -1,5 +1,5 @@
 // ====================================================================
-// E1 - Stock views (FR3) and FEFO batch selection (FR6, Sprint 1 4.18)
+// E1 - Stock views (FR5) and FEFO batch selection (FR4, Sprint 1 4.18)
 // ====================================================================
 const { getAll, getOne } = require('../../db/init');
 const { HttpError } = require('../../core/errors');

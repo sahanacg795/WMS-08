@@ -1,4 +1,4 @@
-// E1 Goods receipt (FR4, UC03, UC05) - PO -> ASN -> GRN -> E2 STOCK_IN (Sprint 3, Gate 4)
+// E1 Goods receipt (FR6, UC03, UC05) - PO -> ASN -> GRN -> E2 STOCK_IN (Sprint 3, Gate 4)
 const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
 const { startHarness, observe, writeResults } = require('./helpers');
@@ -29,7 +29,7 @@ async function poReadyForGRN(lines) {
   return { po: (await R('GET', `/purchase-orders/${po.po_id}`)).body, asn };
 }
 
-test('TC-E1-14 FR4 normal + invalid: create PO (DRAFT); empty lines, unknown supplier, duplicate product rejected', async () => {
+test('TC-E1-14 FR6 normal + invalid: create PO (DRAFT); empty lines, unknown supplier, duplicate product rejected', async () => {
   const ok = await R('POST', '/purchase-orders', { supplier_id: 1, lines: [{ product_id: id.product('GRO-BEV-001'), ordered_qty: 50 }] });
   const bad = await Promise.all([
     R('POST', '/purchase-orders', { supplier_id: 1, lines: [] }),
@@ -43,7 +43,7 @@ test('TC-E1-14 FR4 normal + invalid: create PO (DRAFT); empty lines, unknown sup
   assert.deepEqual(bad.map((r) => r.status), [400, 400, 400, 400]);
 });
 
-test('TC-E1-15 FR4 state machine: ASN on a DRAFT PO -> 409; send twice -> 409; GRN before arrival -> 409', async () => {
+test('TC-E1-15 FR6 state machine: ASN on a DRAFT PO -> 409; send twice -> 409; GRN before arrival -> 409', async () => {
   const po = (await R('POST', '/purchase-orders', { supplier_id: 2, lines: [{ product_id: id.product('GRO-DAI-003'), ordered_qty: 10 }] })).body;
   const asnOnDraft = await R('POST', `/purchase-orders/${po.po_id}/asn`, { expected_date: future(2) });
   const send1 = await R('POST', `/purchase-orders/${po.po_id}/send`);
@@ -93,7 +93,7 @@ test('TC-E1-17 UC03 inspection failure: 30 of 100 onions rejected -> PARTIAL, di
   assert.equal(g2.body.po_status, 'RECEIVED');
 });
 
-test('TC-E1-18 FR4 boundary: over-receipt -> 422 and the whole GRN rolls back (no batch, no ledger, ASN still ARRIVED)', async () => {
+test('TC-E1-18 FR6 boundary: over-receipt -> 422 and the whole GRN rolls back (no batch, no ledger, ASN still ARRIVED)', async () => {
   const { po, asn } = await poReadyForGRN([{ product_id: id.product('GRO-STA-001'), ordered_qty: 10 }]);
   const n = await ledgerCount();
   const r = await R('POST', `/asns/${asn.asn_id}/grn`, { lines: [{ po_line_id: po.lines[0].line_id, accepted_qty: 11, batch_number: 'B-RICE-OVER', bin_id: id.bin('DRY-A-01') }] });

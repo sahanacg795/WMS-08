@@ -3,6 +3,7 @@
 const { Router } = require('express');
 const { wrap } = require('../../core/errors');
 const { requireAuth, requirePermission } = require('../e2-transaction/middleware');
+const { sendPage } = require('../../core/pagination');
 const products = require('./products.service');
 const catalog = require('./catalog.service');
 const bins = require('./bins.service');
@@ -16,7 +17,10 @@ const master = requirePermission('master.write');
 // /api/products
 const productRouter = Router();
 productRouter.use(requireAuth);
-productRouter.get('/', wrap(async (req, res) => res.json(await products.list(req.query))));
+productRouter.get('/', wrap(async (req, res) => {
+  if (req.query.sku !== undefined) return res.json(await products.getBySku(req.query.sku)); // Sprint 1 API: ?sku=...
+  return sendPage(res, await products.listPage(req.query));
+}));
 productRouter.get('/stats', wrap(async (_req, res) => res.json(await products.stats())));
 productRouter.get('/meta', (_req, res) => res.json({ units: UNITS, storageTypes: STORAGE_TYPES, expiryAlertDays: EXPIRY_ALERT_DAYS }));
 productRouter.get('/sku/:sku', wrap(async (req, res) => res.json(await products.getBySku(req.params.sku))));
@@ -65,7 +69,7 @@ stockRouter.use(requireAuth);
 stockRouter.get('/availability', wrap(async (req, res) => res.json(await stock.availability(req.query))));
 stockRouter.get('/fefo', wrap(async (req, res) => res.json(await stock.fefoAllocate(req.query))));
 
-// FR4 receiving: /api/suppliers, /api/purchase-orders, /api/asns
+// FR6 receiving: /api/suppliers, /api/purchase-orders, /api/asns
 const recv = requirePermission('receiving.write');
 const supplierRouter = Router();
 supplierRouter.use(requireAuth);

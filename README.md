@@ -165,7 +165,13 @@ MySQL scripts under [`database/`](./database), following the approved Sprint 1 d
 
 ## REST API Reference
 
-Base URL `http://localhost:4000/api`. Every endpoint except login and `/api/health` needs `Authorization: Bearer <token>`.
+Base URL `http://localhost:4000/api`. Every endpoint except login, `/api/health` and `/api/engines` needs `Authorization: Bearer <token>`.
+
+The same API is described in OpenAPI 3.0 format in [`docs/openapi.json`](./docs/openapi.json) (open it in Swagger Editor or import it into Postman). TC-E4-13 fails if a route is added without documenting it.
+
+**Paging:** `/api/products`, `/api/transactions`, `/api/reports/alerts`, `/audit`, `/stock-movement` and `/order-history` accept `?limit=&offset=`. The `X-Total-Count` header gives the number of all matching rows. Without `limit` and `offset`, products, stock movement and order history return every row; transactions and audit return the latest 100 and alerts the first 500. Report summaries always cover every matching row.
+
+**Requirement numbers** in this repo (FR1–FR9) follow section S2 of the project portfolio.
 
 ### E2 - Authentication (`/api/auth`)
 | Method | Endpoint | Who | Description |
@@ -179,7 +185,7 @@ Base URL `http://localhost:4000/api`. Every endpoint except login and `/api/heal
 | Method | Endpoint | Who | Description |
 |---|---|---|---|
 | `POST` | `/api/transactions` | per type (below) | `{ type, product_id, bin_id, batch_id, quantity, to_bin_id?, reason?, reference_type?, reference_id?, idempotency_key }` -> `200 { ledger_id, new_balance, ... }`; `400` invalid; `403` role; `409` key already used (body has `original`); `422` insufficient stock / capacity / storage / expired |
-| `GET` | `/api/transactions` | ADMIN, MANAGER, RECEIVING, WAREHOUSE | Ledger rows; filters `product_id`, `bin_id`, `batch_id`, `type`, `limit` |
+| `GET` | `/api/transactions` | ADMIN, MANAGER, RECEIVING, WAREHOUSE | Ledger rows; filters `product_id`, `bin_id`, `batch_id`, `type`; `limit`, `offset` |
 | `GET` | `/api/transactions/:id` | same | One ledger row |
 
 Types: `STOCK_IN` (Admin, Manager, Receiving, Warehouse) · `STOCK_OUT` (Admin, Manager, Dispatch) · `ADJUSTMENT` signed, reason required (Admin, Manager, Warehouse) · `TRANSFER` two ledger legs (Admin, Manager, Warehouse) · `RETURN` (Admin, Manager, Receiving, Order).
@@ -189,7 +195,7 @@ Reads: any logged-in role. Writes: Admin, Manager, Warehouse (batches also Recei
 
 | Method | Endpoint | Description |
 |---|---|---|
-| `GET` | `/api/products` | List with derived stock; `?search=`, `?category_id=`, `?storage_type=`, `?expiry=SOON\|EXPIRED`, `?sku=` (hash-map lookup, returns one product) |
+| `GET` | `/api/products` | List with derived stock; `?search=`, `?category_id=`, `?storage_type=`, `?expiry=SOON\|EXPIRED`, `?sku=` (hash-map lookup, returns one product), `?limit=&offset=` |
 | `GET` | `/api/products/sku/:sku` | Hash-map SKU lookup |
 | `GET` | `/api/products/stats` | Dashboard counts, low-stock and expiry alerts, bin utilisation |
 | `POST` / `PUT` / `DELETE` | `/api/products[/:id]` | Master data only; `quantity` is rejected (`400`); delete blocked if ledger history (`409`) |
@@ -199,7 +205,7 @@ Reads: any logged-in role. Writes: Admin, Manager, Warehouse (batches also Recei
 | `GET` | `/api/stock/availability?product_id=&bin_id=` | Balance + batches in FEFO order |
 | `GET` | `/api/stock/fefo?product_id=&quantity=` | FEFO pick plan (skips expired and reserved stock) |
 
-### E1 - Inbound receiving, FR4 (`/api/suppliers`, `/api/purchase-orders`, `/api/asns`)
+### E1 - Inbound receiving, FR6 (`/api/suppliers`, `/api/purchase-orders`, `/api/asns`)
 Reads: any role. Writes: Admin, Manager, Receiving.
 
 | Method | Endpoint | Description |
@@ -235,19 +241,19 @@ Every response carries an `X-Correlation-Id` header (send your own to reuse it);
 ## Automated Tests
 
 ```bash
-npm test --prefix backend      # 77 tests: engines, pairwise integration, system/E2E, concurrency
+npm test --prefix backend      # 81 tests: engines, pairwise integration, system/E2E, concurrency
 npm run kpi --prefix backend   # NFR1 latency + NFR2 consistency under concurrent load (on the Kaggle data)
 ```
 Tests run against a separate `<DB_NAME>_test` database that is rebuilt per file from `database/test_fixture.sql` (fixed quantities), so your data is untouched. Same commands on Windows, macOS and Linux.
 
 | File | IDs | Covers |
 |---|---|---|
-| `e1-inventory.test.js` | TC-E1-01…13 | Master data, SKU index, availability, FEFO, bins/batches |
+| `e1-inventory.test.js` | TC-E1-01…13, 21 | Master data, paging, SKU index, availability, FEFO, bins/batches |
 | `e1-receiving.test.js` | TC-E1-14…20 | PO → ASN → GRN, over-receipt, discrepancy alert, E1→E2 stock-in |
 | `e2-transaction.test.js` | TC-E2-01…18 | Auth, RBAC, all transaction types, idempotency, rollback, concurrent dispatch |
-| `e2-feedback.test.js` | TC-E2-19…25 | AI Mentor items: same-batch race in a two-batch bin, parallel put-away, RETURN, forced deadlock retry, 503 + Retry-After, append-only ledger, SKU lookup timing |
+| `e2-feedback.test.js` | TC-E2-19…26 | AI Mentor items: same-batch race in a two-batch bin, parallel put-away, RETURN, forced deadlock retry, 503 + Retry-After, append-only ledger, SKU lookup timing, reserved ≤ on-hand constraint |
 | `e3-orders.test.js` | TC-E3-01…16 | Orders, queue, FEFO allocation, reservations, pick/pack/dispatch, backorder, returns, cancel |
-| `e4-audit.test.js` | TC-E4-01…11 | Audit rows per change, append-only triggers, correlation IDs, alerts, reports |
+| `e4-audit.test.js` | TC-E4-01…13 | Audit rows per change, append-only triggers, correlation IDs, alerts, reports, report paging, API document matches the routes |
 | `system.test.js` | TC-SYS-01…05 | End-to-end receive → order → dispatch → return; mixed concurrent load; queue workers; reservation race |
 
 Each test records what it observed in `backend/tests/results/*.json`; `npm run kpi` writes `tests/results/kpi.json`. Defects found by these tests are in [`docs/defect-log.md`](./docs/defect-log.md).
@@ -319,7 +325,7 @@ The artefact runs on one machine (MySQL + Node). No secrets are in Git: copy `ba
    `mysqldump -u <user> -p --routines --triggers hubballi_wms > wms-backup-$(date +%F).sql`
 2. **Upgrade:** `git fetch && git checkout <release tag>`, then `npm run install:all` and `npm start`. The backend applies the audit triggers at start-up and, if `schema.sql` or `data.sql` changed, drops and rebuilds the database with the new tables and data (this deletes data; restore what you need from the backup, or set `DB_AUTO_REBUILD=false` in `backend/.env` to keep the old database).
 3. **Verify:** `GET http://localhost:4000/api/health` lists E1–E4 and `"triggersInstalled": true`; `npm test --prefix backend` passes (uses a separate test database).
-4. **Roll back:** stop the servers, `git checkout <previous tag or commit>` (Gate 3 baseline: `35e8855`), recreate the database from the backup:
+4. **Roll back:** stop the servers, `git checkout <previous tag or commit>` (Gate 3 baseline: `40810dc`), recreate the database from the backup:
    `mysql -u <user> -p -e "DROP DATABASE hubballi_wms; CREATE DATABASE hubballi_wms"` then `mysql -u <user> -p hubballi_wms < wms-backup-<date>.sql`, and start again.
 5. **Recovery after a crash:** every stock change is one MySQL transaction (ledger, balance, bin fill, reservations and audit together), so InnoDB recovery leaves no half-applied movement. Check with `npm run kpi --prefix backend` on a copy, or compare balances to the ledger with the `invariants()` check in `backend/tests/helpers.js`.
 

@@ -1,11 +1,12 @@
 // ====================================================================
-// E4 - Reports (FR9). Read-only GROUP BY queries over data owned by
+// E4 - Reports. Read-only GROUP BY queries over data owned by
 // E1, E2 and E3; E4 never writes their tables (Sprint 1 4.18, 4.20).
 // ====================================================================
 const fs = require('fs');
 const path = require('path');
 const { getAll, getOne } = require('../../db/init');
 const { HttpError } = require('../../core/errors');
+const { parsePage } = require('../../core/pagination');
 
 const isDate = (v) => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(Date.parse(v));
 
@@ -16,8 +17,14 @@ function range({ from, to }) {
   return { from: from || '1970-01-01', to: to || '2999-12-31' };
 }
 
-// GET /api/reports/stock-movement?product_id=&from=&to=   (Sprint 1 4.19)
+// limit / offset page the detail rows only; `summary` always covers every
+// matching row, so totals do not change from page to page.
+const pageSql = (page) => (page ? ' LIMIT ? OFFSET ?' : '');
+const pageParams = (page) => (page ? [page.limit, page.offset] : []);
+
+// GET /api/reports/stock-movement?product_id=&from=&to=&limit=&offset=   (Sprint 1 4.19)
 async function stockMovement(q = {}) {
+  const page = parsePage(q);
   const { from, to } = range(q);
   let where = 'l.created_at >= ? AND l.created_at < DATE_ADD(?, INTERVAL 1 DAY)';
   const params = [from, to];
@@ -30,18 +37,22 @@ async function stockMovement(q = {}) {
      JOIN bins bn ON bn.bin_id = l.bin_id
      LEFT JOIN batches b ON b.batch_id = l.batch_id
      JOIN users u ON u.user_id = l.user_id
-     WHERE ${where} ORDER BY l.ledger_id`, params);
+     WHERE ${where} ORDER BY l.ledger_id${pageSql(page)}`, [...params, ...pageParams(page)]);
   const byType = await getAll(
     `SELECT l.transaction_type AS type, COUNT(*) AS entries, CAST(SUM(l.quantity) AS SIGNED) AS quantity
      FROM stock_ledger l WHERE ${where} GROUP BY l.transaction_type ORDER BY l.transaction_type`, params);
-  const total_in = movements.filter((m) => m.quantity > 0).reduce((s, m) => s + m.quantity, 0);
-  const total_out = movements.filter((m) => m.quantity < 0).reduce((s, m) => s - m.quantity, 0);
+  const { entries, total_in, total_out } = await getOne(
+    `SELECT COUNT(*) AS entries,
+            CAST(COALESCE(SUM(GREATEST(l.quantity, 0)), 0) AS SIGNED) AS total_in,
+            CAST(COALESCE(SUM(GREATEST(-l.quantity, 0)), 0) AS SIGNED) AS total_out
+     FROM stock_ledger l WHERE ${where}`, params);
   return { from, to, product_id: q.product_id ? Number(q.product_id) : null, movements,
-    summary: { entries: movements.length, total_in, total_out, net: total_in - total_out, by_type: byType } };
+    summary: { entries, total_in, total_out, net: total_in - total_out, by_type: byType } };
 }
 
-// GET /api/reports/order-history?from=&to=&status=
+// GET /api/reports/order-history?from=&to=&status=&limit=&offset=
 async function orderHistory(q = {}) {
+  const page = parsePage(q);
   const { from, to } = range(q);
   let where = 'o.created_at >= ? AND o.created_at < DATE_ADD(?, INTERVAL 1 DAY)';
   const params = [from, to];
@@ -58,15 +69,20 @@ async function orderHistory(q = {}) {
      JOIN users u ON u.user_id = o.created_by
      WHERE ${where}
      GROUP BY o.order_id, o.customer_ref, o.priority, o.status, o.created_at, u.username
-     ORDER BY o.order_id DESC`, params);
+     ORDER BY o.order_id DESC${pageSql(page)}`, [...params, ...pageParams(page)]);
   const byStatus = await getAll(
     `SELECT o.status, COUNT(*) AS orders FROM customer_orders o WHERE ${where} GROUP BY o.status ORDER BY o.status`, params);
-  const sum = (k) => orders.reduce((s, o) => s + Number(o[k] || 0), 0);
-  const requested = sum('requested_units');
+  const t = await getOne(
+    `SELECT COUNT(DISTINCT o.order_id) AS orders,
+            CAST(COALESCE(SUM(ol.requested_qty), 0) AS SIGNED) AS requested,
+            CAST(COALESCE(SUM(ol.fulfilled_qty), 0) AS SIGNED) AS fulfilled,
+            CAST(COALESCE(SUM(ol.backordered_qty), 0) AS SIGNED) AS backordered,
+            CAST(COALESCE(SUM(ol.returned_qty), 0) AS SIGNED) AS returned
+     FROM customer_orders o JOIN order_lines ol ON ol.order_id = o.order_id WHERE ${where}`, params);
   return { from, to, orders, summary: {
-    orders: orders.length, by_status: byStatus, requested_units: requested, fulfilled_units: sum('fulfilled_units'),
-    backordered_units: sum('backordered_units'), returned_units: sum('returned_units'),
-    fill_rate_pct: requested ? Math.round((sum('fulfilled_units') / requested) * 1000) / 10 : null,
+    orders: t.orders, by_status: byStatus, requested_units: t.requested, fulfilled_units: t.fulfilled,
+    backordered_units: t.backordered, returned_units: t.returned,
+    fill_rate_pct: t.requested ? Math.round((t.fulfilled / t.requested) * 1000) / 10 : null,
   } };
 }
 

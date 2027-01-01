@@ -1,5 +1,5 @@
 // ====================================================================
-// E3 - Order & Dispatch Management Engine (UC07-UC10, FR6)
+// E3 - Order & Dispatch Management Engine (UC07-UC10, FR4)
 // Customer order lifecycle (Sprint 1 4.16):
 //   CREATED --allocate--> PICKING | PARTIALLY_FULFILLED | BACKORDERED
 //   --pick--> (all picks confirmed) --pack--> PACKED --dispatch--> DISPATCHED

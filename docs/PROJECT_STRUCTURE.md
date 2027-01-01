@@ -56,6 +56,7 @@ Engines follow the approved Sprint 1 design:
 | `registry.js` | List of engines (E1, E2, E3, E4); mounts their routes and runs their startup code |
 | `context.js` | Per-request correlation id and user (AsyncLocalStorage); echoed as `X-Correlation-Id` and stored on every audit row |
 | `errors.js` | `HttpError` (error with an HTTP status) and `wrap()` (sends route errors to the error handler) |
+| `pagination.js` | Checks `limit` / `offset` and sends the `X-Total-Count` header for list endpoints |
 
 ### `backend/engines/e1-inventory/`: E1 Inventory Management
 
@@ -68,7 +69,7 @@ Engines follow the approved Sprint 1 design:
 | `bins.service.js` | Bins: location, storage type, capacity. Fill level is read-only |
 | `batches.service.js` | Batches: number, dates, bin. Perishable products need an expiry date; storage type must match the bin |
 | `stock.service.js` | Stock availability (on hand, reserved, free) and the FEFO pick plan (earliest expiry first, skips expired and reserved stock) |
-| `receiving.service.js` | FR4: suppliers, purchase orders, ASNs, GRN inspection. A GRN creates the batch and posts `STOCK_IN` through E2 in one transaction |
+| `receiving.service.js` | FR6: suppliers, purchase orders, ASNs, GRN inspection. A GRN creates the batch and posts `STOCK_IN` through E2 in one transaction |
 | `alerts.js` | Rules for low-stock, out-of-stock, expiry-soon and expired alerts (raised and resolved through E4) |
 | `sku-index.js` | In-memory hash map from SKU to product, for fast lookup |
 | `interface.js` | The only functions E2 and E3 may call: update balance and bin fill, lock free batches FEFO (bins first, then balances), change reservations |
@@ -119,11 +120,11 @@ Engines follow the approved Sprint 1 design:
 | File | Purpose |
 |---|---|
 | `helpers.js` | Test setup: rebuilds a separate test database, starts the API, logs in, records results; business-key lookups and the stock invariant check |
-| `e1-inventory.test.js` | 13 E1 tests (TC-E1-01 to TC-E1-13) |
+| `e1-inventory.test.js` | 14 E1 tests (TC-E1-01 to TC-E1-13, TC-E1-21) |
 | `e2-transaction.test.js` | 18 E2 tests (TC-E2-01 to TC-E2-18): login, roles, transactions, concurrency, rollback |
 | `e1-receiving.test.js` | 7 receiving tests (TC-E1-14 to TC-E1-20): PO, ASN, GRN, over-receipt, discrepancy |
 | `e3-orders.test.js` | 16 E3 tests (TC-E3-01 to TC-E3-16) |
-| `e4-audit.test.js` | 11 E4 tests (TC-E4-01 to TC-E4-11) |
+| `e4-audit.test.js` | 13 E4 tests (TC-E4-01 to TC-E4-13) |
 | `system.test.js` | 5 system tests (TC-SYS-01 to TC-SYS-05): end-to-end flow, concurrent load, queue workers, reservation race |
 | `results/*.json` | Observed results of the last test run and KPI run (used in the Sprint 2 and Sprint 3 handbooks) |
 
@@ -170,6 +171,7 @@ Engines follow the approved Sprint 1 design:
 |---|---|
 | `screenshots/01-login.png` to `06-categories.png` | README screenshots (taken before roles, bins and the ledger were added; need retaking) |
 | `PROJECT_STRUCTURE.md` | This file |
+| `openapi.json` | OpenAPI 3.0 description of every API endpoint; TC-E4-13 checks it against the routes |
 | `traceability.json` | Requirement → engine → code → tests map (FR1–FR9, use cases, NFR1–2); shown on the Reports page |
 | `defect-log.md` | Defects found in Sprint 3 testing, root cause, fix, retest |
 | `evidence/` | Failed-run KPI output kept for DEF-S3-04, UI walkthrough screenshots |

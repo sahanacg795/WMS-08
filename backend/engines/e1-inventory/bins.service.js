@@ -1,4 +1,4 @@
-// E1 - Warehouse bins (FR5): location, storage zone, capacity.
+// E1 - Warehouse bins (FR3): location, storage zone, capacity.
 // current_fill is maintained by E2 together with the ledger; read-only here.
 const { getAll, getOne, insertAndGetId, runQuery } = require('../../db/init');
 const { HttpError } = require('../../core/errors');

@@ -13,7 +13,7 @@ MySQL 8.0+ scripts for the Hubballi Grocery WMS (also run on MariaDB 10.6+), fol
   - `stock_balance`: per product + bin, `CHECK (available_qty >= 0)`, updated only in the same transaction as its ledger row.
   - `batch_reservations` (E1/E3): stock reserved for allocated orders; `stock_balance.reserved_qty` is its total per product + bin, `CHECK (reserved_qty <= available_qty)`.
   - `v_batch_stock` (view): quantity per batch per bin, summed from the ledger.
-  - Receiving (E1, FR4): `suppliers`, `purchase_orders`, `po_lines`, `asns`, `grns`, `grn_lines` (each accepted line points at its batch and its E2 `STOCK_IN` ledger row).
+  - Receiving (E1, FR6): `suppliers`, `purchase_orders`, `po_lines`, `asns`, `grns`, `grn_lines` (each accepted line points at its batch and its E2 `STOCK_IN` ledger row).
   - Orders (E3): `customer_orders` (priority, status; queue index), `order_lines`, `pick_lists` (batch + bin per pick), `dispatch_notes`, `order_returns`.
   - Audit (E4): `audit_log` (engine, entity, action, old/new JSON, user, `correlation_id`), `alerts` (`open_key` unique so one open alert per condition).
 - **`audit_triggers.sql`**: `trg_audit_no_update` / `trg_audit_no_delete` make `audit_log` append-only, and `trg_ledger_no_update` / `trg_ledger_no_delete` do the same for `stock_ledger`. Applied at every start-up (needs `TRIGGER` privilege; the backend warns if it cannot install them).
@@ -25,4 +25,4 @@ MySQL 8.0+ scripts for the Hubballi Grocery WMS (also run on MariaDB 10.6+), fol
 1. **Automatic initialization:** on `npm start`, the backend connects using `backend/.env`, creates the `hubballi_wms` database if needed, executes `schema.sql` (idempotent), and runs `data.sql` only when the users table is empty.
 2. **Old schema guard:** if the database still has the pre-ledger `products.quantity` column, the backend stops with a message to run the reset below.
 3. **Reset:** `npm run db:reset --prefix backend` drops and rebuilds the database (asks for confirmation).
-4. **Transactions:** every engine write runs in `withTransaction` (`backend/db/init.js`) at READ COMMITTED, with `innodb_lock_wait_timeout` 5 s and up to 3 attempts on deadlock / lock timeout. Lock order is always `bins` rows, then `stock_balance` rows, ascending id (see `docs/defect-log.md`).
+4. **Transactions:** every engine write runs in `withTransaction` (`backend/db/init.js`) at READ COMMITTED, with `innodb_lock_wait_timeout` 3 s and up to 3 attempts on deadlock / lock timeout. Lock order is always `bins` rows, then `stock_balance` rows, ascending id (see `docs/defect-log.md`).

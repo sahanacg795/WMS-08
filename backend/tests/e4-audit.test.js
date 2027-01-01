@@ -73,7 +73,7 @@ test('TC-E4-04 rollback: a rejected transaction leaves no audit row', async () =
   assert.equal(rows.length, 0);
 });
 
-test('TC-E4-05 FR9 stock movement report: totals equal the ledger; bad dates -> 400', async () => {
+test('TC-E4-05 reports: stock movement report: totals equal the ledger; bad dates -> 400', async () => {
   const pid = id.product('GRO-STA-004');
   const rep = (await h.api('GET', `/reports/stock-movement?product_id=${pid}`, undefined, T.manager)).body;
   const sums = await h.db.getOne('SELECT CAST(SUM(GREATEST(quantity,0)) AS SIGNED) AS i, CAST(SUM(GREATEST(-quantity,0)) AS SIGNED) AS o FROM stock_ledger WHERE product_id = ?', [pid]);
@@ -86,7 +86,7 @@ test('TC-E4-05 FR9 stock movement report: totals equal the ledger; bad dates -> 
   assert.equal(reversed.status, 400);
 });
 
-test('TC-E4-06 FR9 order history and bin utilisation reports agree with stored data', async () => {
+test('TC-E4-06 reports: order history and bin utilisation reports agree with stored data', async () => {
   const oh = (await h.api('GET', '/reports/order-history', undefined, T.manager)).body;
   const bu = (await h.api('GET', '/reports/bin-utilisation', undefined, T.manager)).body;
   const fill = await h.db.getOne('SELECT CAST(SUM(current_fill) AS SIGNED) AS f, CAST(SUM(capacity) AS SIGNED) AS c FROM bins');
@@ -153,5 +153,46 @@ test('TC-E4-11 traceability report: every FR/NFR row lists engine, code and test
   const ids = r.body.map((x) => x.id);
   observe('TC-E4-11', { status: r.status, requirements: ids, missingFields: r.body.filter((x) => !x.engine || !x.code || !x.tests).map((x) => x.id) });
   assert.equal(r.status, 200);
-  for (const req of ['FR1', 'FR2', 'FR3', 'FR4', 'FR5', 'FR6', 'FR7', 'FR8', 'FR9', 'NFR1', 'NFR2']) assert.ok(ids.includes(req), req);
+  for (const req of ['FR1', 'FR2', 'FR3', 'FR4', 'FR5', 'FR6', 'FR7', 'FR8', 'FR9', 'Reports', 'NFR1', 'NFR2']) assert.ok(ids.includes(req), req);
+});
+
+test('TC-E4-12 reports paging: one page of rows, summary still covers every row; ledger, audit and alerts page too', async () => {
+  const get = (url) => h.api('GET', url, undefined, T.manager);
+  const fullMoves = await get('/reports/stock-movement');
+  const pageMoves = await get('/reports/stock-movement?limit=5&offset=5');
+  const fullOrders = await get('/reports/order-history');
+  const pageOrders = await get('/reports/order-history?limit=1');
+  const sum = (sign) => fullMoves.body.movements.filter((m) => m.quantity * sign > 0).reduce((s, m) => s + Math.abs(m.quantity), 0);
+  const joined = {};
+  for (const [name, url, key] of [['ledger', '/transactions', 'ledger_id'], ['audit', '/reports/audit', 'log_id'], ['alerts', '/reports/alerts', 'alert_id']]) {
+    const both = await get(`${url}?limit=4`);
+    const first = await get(`${url}?limit=2`);
+    const second = await get(`${url}?limit=2&offset=2`);
+    joined[name] = { total: Number(both.total), same: JSON.stringify(both.body.map((r) => r[key])) === JSON.stringify([...first.body, ...second.body].map((r) => r[key])) };
+  }
+  const bad = (await get('/reports/stock-movement?limit=x')).status;
+  observe('TC-E4-12', { movements: fullMoves.body.movements.length, page: pageMoves.body.movements.length, total: pageMoves.total, orders: fullOrders.body.orders.length, orderPage: pageOrders.body.orders.length, joined, badLimit: bad });
+  assert.deepEqual(pageMoves.body.movements, fullMoves.body.movements.slice(5, 10));
+  assert.deepEqual(pageMoves.body.summary, fullMoves.body.summary);
+  assert.equal(fullMoves.body.summary.total_in, sum(1));
+  assert.equal(fullMoves.body.summary.total_out, sum(-1));
+  assert.equal(pageMoves.total, String(fullMoves.body.movements.length));
+  assert.equal(pageOrders.body.orders.length, 1);
+  assert.deepEqual(pageOrders.body.summary, fullOrders.body.summary);
+  for (const j of Object.values(joined)) assert.ok(j.same && j.total >= 4);
+  assert.equal(bad, 400);
+});
+
+test('TC-E4-13 API documentation: docs/openapi.json lists exactly the routes the server has', async () => {
+  const spec = JSON.parse(require('fs').readFileSync(require('path').join(__dirname, '..', '..', 'docs', 'openapi.json'), 'utf-8'));
+  const { engines } = require('../core/registry');
+  const served = ['GET /api/health', 'GET /api/engines'];
+  for (const e of engines) for (const [base, router] of e.routes) for (const layer of router.stack) {
+    if (!layer.route) continue;
+    const url = (base + (layer.route.path === '/' ? '' : layer.route.path)).replace(/:(\w+)/g, '{$1}');
+    for (const m of Object.keys(layer.route.methods)) served.push(`${m.toUpperCase()} ${url}`);
+  }
+  const documented = Object.entries(spec.paths).flatMap(([p, ops]) => Object.keys(ops).map((m) => `${m.toUpperCase()} ${p}`));
+  observe('TC-E4-13', { served: served.length, documented: documented.length });
+  assert.deepEqual(documented.sort(), served.sort());
 });

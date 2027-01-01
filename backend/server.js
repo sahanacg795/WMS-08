@@ -12,7 +12,7 @@ const app = express();
 const PORT = process.env.PORT || 4000;
 
 // Middleware
-app.use(cors({ origin: true, credentials: true, exposedHeaders: ['X-Correlation-Id'] }));
+app.use(cors({ origin: true, credentials: true, exposedHeaders: ['X-Correlation-Id', 'X-Total-Count'] }));
 app.use(contextMiddleware); // correlation ID per request (E4 audit)
 app.use(express.json({ limit: '100kb' }));
 

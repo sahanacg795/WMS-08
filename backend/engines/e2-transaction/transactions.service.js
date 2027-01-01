@@ -16,6 +16,7 @@
 // ====================================================================
 const { getAll, getOne, withTransaction } = require('../../db/init');
 const { HttpError } = require('../../core/errors');
+const { parsePage } = require('../../core/pagination');
 const { can } = require('./roles');
 const e1 = require('../e1-inventory/interface'); // E1 <-> E2 contract
 const e1Alerts = require('../e1-inventory/alerts'); // E1 -> E4 alert events
@@ -178,6 +179,9 @@ async function execute(conn, r, user, opts = {}) {
   // Write: ledger row + balance + bin fill, per leg, in this one transaction
   const ids = [];
   for (const [binId, delta, ledgerType] of legs) {
+    // Release the reservation first: CHECK (reserved_qty <= available_qty) is
+    // tested per statement, so lowering available_qty first could break it.
+    if (opts.consumeReservation && delta < 0) await e1.changeReservation(conn, product.product_id, batch.batch_id, binId, delta);
     const newBalance = await e1.applyBalanceChange(conn, product.product_id, binId, delta);
     await e1.adjustBinFill(conn, binId, delta);
     const [res] = await conn.query(
@@ -188,7 +192,6 @@ async function execute(conn, r, user, opts = {}) {
         r.reason, ledgerType === 'TRANSFER_IN' ? `${r.key}:in` : r.key, user.user_id]
     );
     ids.push(res.insertId);
-    if (opts.consumeReservation && delta < 0) await e1.changeReservation(conn, product.product_id, batch.batch_id, binId, delta);
   }
   const rows = await getAll(`SELECT * FROM stock_ledger WHERE ledger_id IN (${ids.map(() => '?').join(',')}) ORDER BY ledger_id`, ids, conn);
 
@@ -233,28 +236,30 @@ async function createTransaction(input, user) {
   }
 }
 
-async function listLedger({ product_id, bin_id, batch_id, type, limit } = {}) {
-  let sql = `
+async function listLedger({ product_id, bin_id, batch_id, type, limit, offset } = {}) {
+  const page = parsePage({ limit, offset }, { max: 500, always: true });
+  const select = `
     SELECT l.ledger_id, l.transaction_type, l.quantity, l.balance_after, l.reference_type, l.reference_id,
            l.reason, l.idempotency_key, l.created_at,
            l.product_id, p.sku, p.name AS product_name, p.unit,
            l.bin_id, bn.location_code,
            l.batch_id, b.batch_number,
-           l.user_id, u.username
+           l.user_id, u.username`;
+  const from = `
     FROM stock_ledger l
     JOIN products p ON p.product_id = l.product_id
     JOIN bins bn ON bn.bin_id = l.bin_id
     LEFT JOIN batches b ON b.batch_id = l.batch_id
-    JOIN users u ON u.user_id = l.user_id
-    WHERE 1=1`;
+    JOIN users u ON u.user_id = l.user_id`;
+  let where = ' WHERE 1=1';
   const params = [];
-  if (product_id) { sql += ' AND l.product_id = ?'; params.push(Number(product_id)); }
-  if (bin_id) { sql += ' AND l.bin_id = ?'; params.push(Number(bin_id)); }
-  if (batch_id) { sql += ' AND l.batch_id = ?'; params.push(Number(batch_id)); }
-  if (type) { sql += ' AND l.transaction_type = ?'; params.push(String(type).toUpperCase()); }
-  sql += ' ORDER BY l.ledger_id DESC LIMIT ?';
-  params.push(Math.min(Math.max(Number(limit) || 100, 1), 500));
-  return getAll(sql, params);
+  if (product_id) { where += ' AND l.product_id = ?'; params.push(Number(product_id)); }
+  if (bin_id) { where += ' AND l.bin_id = ?'; params.push(Number(bin_id)); }
+  if (batch_id) { where += ' AND l.batch_id = ?'; params.push(Number(batch_id)); }
+  if (type) { where += ' AND l.transaction_type = ?'; params.push(String(type).toUpperCase()); }
+  const total = (await getOne(`SELECT COUNT(*) AS n FROM stock_ledger l${where}`, params)).n;
+  const rows = await getAll(`${select}${from}${where} ORDER BY l.ledger_id DESC LIMIT ? OFFSET ?`, [...params, page.limit, page.offset]);
+  return { rows, total };
 }
 
 async function getLedgerEntry(id) {

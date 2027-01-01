@@ -38,7 +38,7 @@ async function startHarness() {
     const text = await res.text();
     let data;
     try { data = text ? JSON.parse(text) : null; } catch { data = text; }
-    return { status: res.status, body: data, correlationId: res.headers.get('x-correlation-id') };
+    return { status: res.status, body: data, correlationId: res.headers.get('x-correlation-id'), total: res.headers.get('x-total-count') };
   }
 
   const tokens = {};

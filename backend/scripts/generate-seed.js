@@ -24,7 +24,7 @@ const categories = [
   ['Frozen Foods', 'Frozen peas, sweet corn & frozen snacks'],
 ];
 
-// FR4 receiving: suppliers [name, contact]
+// FR6 receiving: suppliers [name, contact]
 const suppliers = [
   ['Hubballi APMC Traders', 'apmc-traders@example.in'],
   ['Dharwad Dairy Co-operative', 'dairy-coop@example.in'],

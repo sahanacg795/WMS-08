@@ -4,7 +4,8 @@
 // open_key; INSERT IGNORE on its UNIQUE index means the same open alert is
 // never raised twice, even by concurrent requests.
 // ====================================================================
-const { getAll, runQuery } = require('../../db/init');
+const { getAll, getOne, runQuery } = require('../../db/init');
+const { parsePage } = require('../../core/pagination');
 const audit = require('./audit.service');
 
 const SEVERITY = { LOW_STOCK: 'WARNING', OUT_OF_STOCK: 'CRITICAL', EXPIRY_SOON: 'WARNING', EXPIRED: 'CRITICAL', DISCREPANCY: 'WARNING' };
@@ -39,16 +40,21 @@ async function resolve(keys, conn) {
   return rows.length;
 }
 
-async function list({ status, type, product_id } = {}) {
-  let sql = `SELECT a.*, p.sku, p.name AS product_name, b.batch_number
-             FROM alerts a LEFT JOIN products p ON p.product_id = a.product_id
-             LEFT JOIN batches b ON b.batch_id = a.batch_id WHERE 1=1`;
+async function list({ status, type, product_id, limit, offset } = {}) {
+  const page = parsePage({ limit, offset }, { max: 500, fallback: 500, always: true });
+  let where = ' WHERE 1=1';
   const params = [];
-  if (status) { sql += ' AND a.status = ?'; params.push(String(status).toUpperCase()); }
-  if (type) { sql += ' AND a.alert_type = ?'; params.push(String(type).toUpperCase()); }
-  if (product_id) { sql += ' AND a.product_id = ?'; params.push(Number(product_id)); }
-  sql += " ORDER BY a.status = 'OPEN' DESC, FIELD(a.severity, 'CRITICAL', 'WARNING', 'INFO'), a.alert_id DESC LIMIT 500";
-  return getAll(sql, params);
+  if (status) { where += ' AND a.status = ?'; params.push(String(status).toUpperCase()); }
+  if (type) { where += ' AND a.alert_type = ?'; params.push(String(type).toUpperCase()); }
+  if (product_id) { where += ' AND a.product_id = ?'; params.push(Number(product_id)); }
+  const total = (await getOne(`SELECT COUNT(*) AS n FROM alerts a${where}`, params)).n;
+  const rows = await getAll(
+    `SELECT a.*, p.sku, p.name AS product_name, b.batch_number
+     FROM alerts a LEFT JOIN products p ON p.product_id = a.product_id
+     LEFT JOIN batches b ON b.batch_id = a.batch_id${where}
+     ORDER BY a.status = 'OPEN' DESC, FIELD(a.severity, 'CRITICAL', 'WARNING', 'INFO'), a.alert_id DESC LIMIT ? OFFSET ?`,
+    [...params, page.limit, page.offset]);
+  return { rows, total };
 }
 
 module.exports = { raise, resolve, list };

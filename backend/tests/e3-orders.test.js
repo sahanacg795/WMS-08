@@ -62,7 +62,7 @@ test('TC-E3-03 algorithm: priority queue serves priority DESC, then oldest first
 });
 
 let milkOrder;
-test('TC-E3-04 FR6/UC08 allocation: FEFO pick list across batches, stock reserved not removed', async () => {
+test('TC-E3-04 FR4/UC08 allocation: FEFO pick list across batches, stock reserved not removed', async () => {
   const before = await avail('GRO-DAI-001');
   const o = (await order([{ product_id: id.product('GRO-DAI-001'), quantity: 350 }], 4, 'MILK-350')).body;
   const a = await act(o.order_id, 'allocate', 'order');
